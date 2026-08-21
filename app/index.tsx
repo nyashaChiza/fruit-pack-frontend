@@ -1,11 +1,14 @@
 import { View, Text, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { colors, radius, shadows } from '../lib/theme';
+import "../global.css"
 
 export default function WelcomeScreen() {
   return (
     <LinearGradient
-      colors={['#4dd179', '#1abc9c']}
+      colors={[colors.heroStart, colors.heroEnd]}
       style={styles.gradient}
     >
       <KeyboardAvoidingView
@@ -15,10 +18,15 @@ export default function WelcomeScreen() {
         <View style={styles.overlay} />
 
         <View style={styles.card}>
-          <Text style={styles.title}>🍉 Welcome to Fruit-Pack</Text>
+          <View style={styles.logoCircle}>
+            <Ionicons name="nutrition" size={34} color={colors.primary} />
+          </View>
+          <Text style={styles.title}>Fruit-Pack</Text>
+          <Text style={styles.subtitle}>Fresh fruit, delivered to your door</Text>
 
           <TouchableOpacity
             style={styles.button}
+            activeOpacity={0.85}
             onPress={() => router.push('/screens/login')}
           >
             <Text style={styles.buttonText}>Login</Text>
@@ -26,9 +34,10 @@ export default function WelcomeScreen() {
 
           <TouchableOpacity
             style={[styles.button, styles.secondaryButton]}
+            activeOpacity={0.85}
             onPress={() => router.push('/screens/signup')}
           >
-            <Text style={styles.buttonText}>Sign Up</Text>
+            <Text style={[styles.buttonText, styles.secondaryButtonText]}>Sign Up</Text>
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
@@ -47,47 +56,57 @@ const styles = StyleSheet.create({
   },
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.05)',
+    backgroundColor: 'rgba(0,0,0,0.06)',
   },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.95)',
-    borderRadius: 20,
-    padding: 24,
-    width: '85%',
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 10,
-    elevation: 8,
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
+    padding: 28,
+    width: '86%',
     alignItems: 'center',
+    ...shadows.raised,
+  },
+  logoCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
   },
   title: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#2f855a',
-    marginBottom: 30,
+    fontSize: 28,
+    fontWeight: '800',
+    color: colors.ink,
+    letterSpacing: -0.5,
+    textAlign: 'center',
+  },
+  subtitle: {
+    fontSize: 15,
+    color: colors.inkSoft,
+    marginTop: 6,
+    marginBottom: 28,
     textAlign: 'center',
   },
   button: {
-    backgroundColor: '#4dd179',
-    paddingVertical: 14,
-    paddingHorizontal: 32,
-    borderRadius: 10,
-    marginBottom: 16,
+    backgroundColor: colors.primary,
+    paddingVertical: 15,
+    borderRadius: radius.md,
+    marginBottom: 12,
     width: '100%',
     alignItems: 'center',
-    shadowColor: '#4dd179',
-    shadowOpacity: 0.4,
-    shadowOffset: { width: 0, height: 3 },
-    shadowRadius: 6,
-    elevation: 6,
   },
   secondaryButton: {
-    backgroundColor: '#3fc76d',
+    backgroundColor: colors.primarySoft,
+    marginBottom: 0,
   },
   buttonText: {
     color: '#fff',
-    fontWeight: '600',
+    fontWeight: '700',
     fontSize: 16,
+  },
+  secondaryButtonText: {
+    color: colors.primaryDark,
   },
 });

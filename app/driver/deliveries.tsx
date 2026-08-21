@@ -6,25 +6,36 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
-  Alert,
   SafeAreaView
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import api from '../../lib/api';
 import { getToken, getDriverDetails, logout } from '../../lib/auth';
+import BottomNav from '../../lib/BottomNav';
+import EmptyState from '../../lib/EmptyState';
+import { useToast } from '../../lib/Toast';
+import { colors, radius, shadows } from '../../lib/theme';
 
 export default function CompletedOrders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
+  const { showToast } = useToast();
   const [driverDetails, setDriverDetails] = useState(null);
+  const [driverProfileMissing, setDriverProfileMissing] = useState(false);
 
   useEffect(() => {
     const fetchDriverDetails = async () => {
-      const token = await getToken();
-      const driverDetails = await getDriverDetails(token);
-      setDriverDetails(driverDetails);
+      try {
+        const token = await getToken();
+        const driverDetails = await getDriverDetails(token);
+        setDriverDetails(driverDetails);
+      } catch (err) {
+        setDriverProfileMissing(true);
+        setLoading(false);
+      }
     };
     fetchDriverDetails();
   }, []);
@@ -40,7 +51,7 @@ export default function CompletedOrders() {
         const res = await api.get(`/orders/driver/${driverDetails.id}/delivered-orders`);
         setOrders(res.data);
       } catch (err) {
-        Alert.alert('Notice', err.response?.data?.detail || 'Could not fetch orders');
+        showToast(err.response?.data?.detail || 'Could not fetch orders', 'error');
       } finally {
         setLoading(false);
       }
@@ -50,39 +61,54 @@ export default function CompletedOrders() {
   }, [driverDetails]); // <-- depend on driverDetails
 
   return (
-    <SafeAreaView style={{ flex: 1 }}>
-    <LinearGradient colors={['#a8e6cf', '#dcedc1']} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.container}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+    <LinearGradient colors={[colors.pageStart, colors.pageEnd]} style={{ flex: 1 }}>
+      <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>Completed Deliveries</Text>
 
         {loading ? (
-          <ActivityIndicator size="large" color="#4caf50" style={{ marginTop: 32 }} />
+          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 32 }} />
+        ) : driverProfileMissing ? (
+          <EmptyState
+            icon="person-remove-outline"
+            title="No driver profile"
+            message="This account isn't linked to a driver profile yet."
+          />
         ) : orders.length === 0 ? (
-          <Text style={styles.emptyText}>No assigned orders found.</Text>
+          <EmptyState
+            icon="checkmark-done-outline"
+            title="No completed deliveries"
+            message="Deliveries you complete will show up here."
+          />
         ) : (
           orders.map((order) => (
-            <TouchableOpacity key={order.id} style={styles.card}  onPress={() => router.push({ pathname: '/driver/orders/[id]', params: { orderId: order.id } })}>
-              <Text style={styles.cardTitle}>Order #{order.id}</Text>
-              <Text style={styles.cardText}>Customer: {order.customer_name}</Text>
-              <Text style={styles.cardText}>Address: {order.destination_address}</Text>
-              <Text style={styles.cardText}>Delivery Status: {order.delivery_status}</Text>
-              <Text style={styles.cardText}>Payment Status: {order.payment_status}</Text>
-               <Text style={styles.cardText}>Payment Method: {order.payment_method}</Text>
+            <TouchableOpacity key={order.id} style={styles.card} activeOpacity={0.8} onPress={() => router.push({ pathname: '/driver/orders/[id]', params: { orderId: order.id } })}>
+              <View style={styles.cardHeader}>
+                <Text style={styles.cardTitle}>Order #{order.id}</Text>
+                <View style={styles.statusBadge}>
+                  <Ionicons name="checkmark-circle" size={13} color={colors.success} />
+                  <Text style={styles.statusBadgeText}>{order.delivery_status}</Text>
+                </View>
+              </View>
+              <View style={styles.cardRow}>
+                <Ionicons name="person-outline" size={14} color={colors.inkSoft} />
+                <Text style={styles.cardText}>{order.customer_name}</Text>
+              </View>
+              <View style={styles.cardRow}>
+                <Ionicons name="location-outline" size={14} color={colors.inkSoft} />
+                <Text style={styles.cardText}>{order.destination_address}</Text>
+              </View>
+              <View style={styles.cardRow}>
+                <Ionicons name="card-outline" size={14} color={colors.inkSoft} />
+                <Text style={styles.cardText}>Payment: {order.payment_status} · {order.payment_method}</Text>
+              </View>
             </TouchableOpacity>
           ))
         )}
-        <View style={styles.bottomNav}>
-                    <TouchableOpacity onPress={() => router.push('/driver/home')}>
-                      <Text style={styles.navText}>🏠 Home</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={async () => {
-                      await logout();
-                      router.replace('/screens/login');
-                    }}>
-                      <Text style={styles.navText}>👤 Logout</Text>
-                    </TouchableOpacity>
-                  </View>
       </ScrollView>
+      <BottomNav variant="driver" active={null} />
+      </View>
     </LinearGradient>
     </SafeAreaView>
   );
@@ -91,54 +117,61 @@ export default function CompletedOrders() {
 const styles = StyleSheet.create({
     container: {
         padding: 16,
+        paddingTop: 24,
         paddingBottom: 100,
         flexGrow: 1,
     },
     title: {
         fontSize: 24,
-        fontWeight: '700',
-        color: '#1b5e20',
-        marginBottom: 20,
+        fontWeight: '800',
+        color: colors.ink,
+        letterSpacing: -0.4,
+        marginBottom: 16,
     },
     card: {
-        backgroundColor: '#ffffffdd',
+        backgroundColor: colors.surface,
         padding: 16,
-        borderRadius: 16,
-        marginBottom: 16,
-        elevation: 2,
+        borderRadius: radius.lg,
+        borderWidth: 1,
+        borderColor: colors.line,
+        marginBottom: 12,
+        ...shadows.card,
+    },
+    cardHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 8,
     },
     cardTitle: {
-        fontSize: 18,
-        fontWeight: '600',
-        color: '#2e7d32',
-        marginBottom: 6,
+        fontSize: 16,
+        fontWeight: '700',
+        color: colors.ink,
+    },
+    statusBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: colors.successSoft,
+        borderRadius: 999,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+    },
+    statusBadgeText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: colors.success,
+        textTransform: 'capitalize',
+    },
+    cardRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        marginBottom: 4,
     },
     cardText: {
         fontSize: 14,
-        color: '#333',
-    },
-    emptyText: {
-        fontSize: 16,
-        color: '#444',
-        textAlign: 'center',
-        marginTop: 40,
-    },
-    navText: {
-        fontSize: 16,
-        color: '#4CAF50',
-    },
-    bottomNav: {
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: '#ffffff',
-        flexDirection: 'row',
-        justifyContent: 'space-around',
-        paddingVertical: 12,
-        borderTopColor: '#ddd',
-        borderTopWidth: 1,
-        zIndex: 100,
-        elevation: 10,
+        color: colors.inkMid,
+        flex: 1,
     },
 });

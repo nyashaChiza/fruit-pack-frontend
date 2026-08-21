@@ -10,6 +10,8 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, radius, shadows } from '../../lib/theme';
 
 export default function FruitDetail() {
   const {
@@ -47,28 +49,31 @@ export default function FruitDetail() {
         <Text style={styles.title}>{name}</Text>
         <Text style={styles.price}>${Number(price).toFixed(2)}</Text>
         {discount && (
-          <Text style={styles.discount}>
-            {Number(discount) * 100}% OFF
-          </Text>
+          <View style={styles.discountPill}>
+            <Text style={styles.discountText}>{Number(discount) * 100}% OFF</Text>
+          </View>
         )}
         <Text style={styles.description}>{description}</Text>
 
         <Text style={styles.label}>Supplier</Text>
         <Text style={styles.supplier}>{supplier}</Text>
 
-        <TouchableOpacity style={styles.linkButton} onPress={handleVisitSupplier}>
-          <Text style={styles.linkButtonText}>🌐 Visit Supplier</Text>
+        <TouchableOpacity style={styles.linkButton} activeOpacity={0.85} onPress={handleVisitSupplier}>
+          <Ionicons name="globe-outline" size={18} color={colors.primaryDark} />
+          <Text style={styles.linkButtonText}>Visit Supplier</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.cartButton} onPress={handleAddToCart}>
-          <Text style={styles.cartButtonText}>🛒 Add to Cart</Text>
+        <TouchableOpacity style={styles.cartButton} activeOpacity={0.85} onPress={handleAddToCart}>
+          <Ionicons name="cart-outline" size={18} color="#fff" />
+          <Text style={styles.cartButtonText}>Add to Cart</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.backButton}
+          activeOpacity={0.85}
           onPress={() => router.back()}
         >
-          <Text style={styles.backButtonText}>🔙 Back</Text>
+          <Text style={styles.backButtonText}>Back</Text>
         </TouchableOpacity>
       </View>
     </ScrollView>
@@ -77,82 +82,109 @@ export default function FruitDetail() {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#e8f5e9',
+    backgroundColor: colors.background,
     flex: 1,
   },
   image: {
     width: '100%',
     height: 300,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    borderBottomLeftRadius: radius.xl,
+    borderBottomRightRadius: radius.xl,
+    backgroundColor: colors.primaryFaint,
   },
   content: {
-    padding: 16,
+    padding: 20,
   },
   title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#1b5e20',
-    marginBottom: 8,
-  },
-  price: {
-    fontSize: 22,
-    color: '#388e3c',
+    fontSize: 26,
+    fontWeight: '800',
+    color: colors.ink,
+    letterSpacing: -0.4,
     marginBottom: 4,
   },
-  discount: {
-    fontSize: 16,
-    color: '#d32f2f',
+  price: {
+    fontSize: 21,
+    color: colors.primaryDark,
+    fontWeight: '800',
     marginBottom: 8,
   },
+  discountPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.dangerSoft,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginBottom: 8,
+  },
+  discountText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.danger,
+  },
   description: {
-    fontSize: 16,
-    color: '#444',
+    fontSize: 15,
+    color: colors.inkMid,
+    lineHeight: 22,
     marginBottom: 16,
   },
   label: {
-    fontSize: 14,
-    color: '#777',
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.inkSoft,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
     marginTop: 8,
   },
   supplier: {
     fontSize: 16,
-    fontWeight: '500',
-    marginBottom: 16,
+    fontWeight: '600',
+    color: colors.ink,
+    marginTop: 2,
+    marginBottom: 20,
   },
   linkButton: {
-    backgroundColor: '#81c784',
-    padding: 12,
-    borderRadius: 12,
+    backgroundColor: colors.primarySoft,
+    paddingVertical: 14,
+    borderRadius: radius.md,
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
+    justifyContent: 'center',
+    gap: 8,
+    marginBottom: 10,
   },
   linkButtonText: {
-    fontSize: 16,
-    color: '#fff',
-    fontWeight: '600',
+    fontSize: 15,
+    color: colors.primaryDark,
+    fontWeight: '700',
   },
   cartButton: {
-    backgroundColor: '#4caf50',
-    padding: 12,
-    borderRadius: 12,
+    backgroundColor: colors.primary,
+    paddingVertical: 15,
+    borderRadius: radius.md,
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
+    justifyContent: 'center',
+    gap: 8,
+    marginBottom: 10,
+    ...shadows.card,
   },
   cartButtonText: {
     fontSize: 16,
     color: '#fff',
-    fontWeight: '600',
+    fontWeight: '700',
   },
   backButton: {
-    backgroundColor: '#c8e6c9',
-    padding: 10,
-    borderRadius: 12,
+    backgroundColor: colors.surfaceSoft,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingVertical: 13,
+    borderRadius: radius.md,
     alignItems: 'center',
-    marginTop: 8,
+    marginTop: 4,
   },
   backButtonText: {
     fontSize: 14,
-    color: '#2e7d32',
+    color: colors.inkMid,
+    fontWeight: '600',
   },
 });

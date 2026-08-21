@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 
 import {
   View,
@@ -9,21 +9,24 @@ import {
   TouchableOpacity,
   Alert,
   Linking,
+  AppState,
   SafeAreaView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { CartContext } from '../../lib/CartContext';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import api from '../../lib/api';
-import { getToken, logout } from '../../lib/auth';
-import { useStripe } from '@stripe/stripe-react-native';
+import { getToken, getUserDetails, logout } from '../../lib/auth';
 import * as Font from 'expo-font';
 import * as Location from 'expo-location';
+import MapView, { Marker } from 'react-native-maps';
+import BottomNav from '../../lib/BottomNav';
+import { colors, radius, shadows } from '../../lib/theme';
 
 export default function CheckoutScreen() {
   const { cartItems, clearCart } = useContext(CartContext);
   const router = useRouter();
-  const { initPaymentSheet, presentPaymentSheet } = useStripe();
 
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
@@ -33,9 +36,26 @@ export default function CheckoutScreen() {
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
   const [locationError, setLocationError] = useState('');
+  const [email, setEmail] = useState('');
+  const mapRef = useRef<MapView>(null);
+  const paymentPendingRef = useRef(false);
 
   const total = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const token = await getToken();
+        if (!token) return;
+        const user = await getUserDetails(token);
+        setEmail(user.email || '');
+        setName((prev) => prev || user.full_name || '');
+      } catch (err) {
+        console.error('Failed to load user details:', err);
+      }
+    })();
+  }, []);
+
   const shareLiveLocation = async () => {
     try {
       // Ask for location permissions
@@ -50,6 +70,12 @@ export default function CheckoutScreen() {
       const { latitude, longitude } = location.coords;
       setLatitude(latitude);
       setLongitude(longitude);
+      mapRef.current?.animateToRegion({
+        latitude,
+        longitude,
+        latitudeDelta: 0.01,
+        longitudeDelta: 0.01,
+      });
     } catch (error) {
       Alert.alert('Error', 'Failed to get location.');
     }
@@ -71,13 +97,27 @@ export default function CheckoutScreen() {
   }, []);
 
   useEffect(() => {
-    const handleDeepLink = ({ url }) => {
+    // Only fires when built as a standalone/dev-client app, since Expo Go
+    // doesn't claim the app's own "fruitpack://" URL scheme.
+    const handleDeepLink = ({ url }: { url: string }) => {
       if (url.includes('orders')) {
-        Alert.alert('✅ Payment Completed via Redirect');
+        paymentPendingRef.current = false;
         router.replace('/screens/orders');
       }
     };
     const subscription = Linking.addEventListener('url', handleDeepLink);
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    // Fallback for Expo Go, where the "fruitpack://" callback can't reopen
+    // the app: once you manually switch back after paying, check the order.
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && paymentPendingRef.current) {
+        paymentPendingRef.current = false;
+        router.replace('/screens/orders');
+      }
+    });
     return () => subscription.remove();
   }, []);
 
@@ -96,6 +136,10 @@ export default function CheckoutScreen() {
       Alert.alert('Location Required', 'Please select your delivery location on the map.');
       return;
     }
+    if (!email) {
+      Alert.alert('Error', 'Could not determine your account email. Please log out and back in.');
+      return;
+    }
 
 
     try {
@@ -107,8 +151,8 @@ export default function CheckoutScreen() {
 
       api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
 
-      // For now, latitude and longitude are set to 0. Replace with real values if available.
       const payload = {
+        email,
         full_name: name,
         address,
         latitude,
@@ -124,27 +168,24 @@ export default function CheckoutScreen() {
       };
 
       const response = await api.post('cart/checkout/', payload);
-      const { order_id, client_secret, amount } = response.data;
+      const { order_id, payment_url } = response.data;
 
-      if (selectedMethod === 'card') {
-        const init = await initPaymentSheet({
-          paymentIntentClientSecret: client_secret,
-          returnURL: 'fruitpack://orders'
-        });
-
-        if (init.error) throw new Error(init.error.message);
-
-        const result = await presentPaymentSheet();
-        if (result.error) {
-          Alert.alert('Payment Failed', result.error.message);
+      if (selectedMethod === 'card' && payment_url) {
+        const supported = await Linking.canOpenURL(payment_url);
+        if (!supported) {
+          Alert.alert('Payment Error', 'Could not open the Paystack payment page.');
           return;
         }
-
-        Alert.alert('✅ Payment Successful', `Order ID: ${order_id}`);
-      } else {
-        Alert.alert('✅ Order Created', `Order ID: ${order_id}`);
+        // The order is already created server-side at this point, so clear
+        // the cart now; the deep-link/AppState listeners above handle the
+        // return trip once you're back from the Paystack payment page.
+        clearCart();
+        paymentPendingRef.current = true;
+        await Linking.openURL(payment_url);
+        return;
       }
 
+      Alert.alert('✅ Order Created', `Order ID: ${order_id}`);
       clearCart();
       router.replace('/screens/orders');
     } catch (err: any) {
@@ -156,10 +197,10 @@ export default function CheckoutScreen() {
   if (!fontsLoaded) return null;
 
   return (
-    <SafeAreaView style={{ flex: 1 }}>
-    <LinearGradient colors={['#a8e6cf', '#dcedc1']} style={{ flex: 1 }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+    <LinearGradient colors={[colors.pageStart, colors.pageEnd]} style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={styles.container}>
+        <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
           <Text style={styles.header}>Checkout</Text>
 
           <View style={styles.card}>
@@ -169,12 +210,12 @@ export default function CheckoutScreen() {
                 <Text style={styles.itemText}>
                   {item.name} × {item.quantity}
                 </Text>
-                <Text style={styles.itemText}>R{(item.price * item.quantity).toFixed(2)}</Text>
+                <Text style={styles.itemPrice}>R{(item.price * item.quantity).toFixed(2)}</Text>
               </View>
             ))}
             <View style={styles.totalRow}>
               <Text style={styles.totalText}>Total:</Text>
-              <Text style={styles.totalText}>R{total.toFixed(2)}</Text>
+              <Text style={styles.totalText}>R{total }</Text>
             </View>
           </View>
 
@@ -182,18 +223,21 @@ export default function CheckoutScreen() {
             <Text style={styles.subHeader}>Shipping Information</Text>
             <TextInput
               placeholder="Full Name"
+              placeholderTextColor={colors.inkSoft}
               value={name}
               onChangeText={setName}
               style={styles.input}
             />
             <TextInput
               placeholder="Shipping Address"
+              placeholderTextColor={colors.inkSoft}
               value={address}
               onChangeText={setAddress}
               style={styles.input}
             />
             <TextInput
               placeholder="Phone Number"
+              placeholderTextColor={colors.inkSoft}
               value={phone}
               onChangeText={setPhone}
               keyboardType="phone-pad"
@@ -201,50 +245,53 @@ export default function CheckoutScreen() {
             />
           </View>
 
-          <View style={[styles.card, { height: 300 }]}>
-            <Text style={styles.subHeader}>Tap to Set Your Location</Text>
+          <View style={[styles.card, styles.mapCard]}>
+            <Text style={[styles.subHeader, styles.mapHeader]}>Tap the Map to Set Your Location</Text>
             {latitude && longitude ? (
               <>
-                {/* Map placeholder or preview */}
-                <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-                  <Text style={{ color: '#777', marginBottom: 8 }}>
-                    Latitude: {latitude?.toFixed(5)}, Longitude: {longitude?.toFixed(5)}
+                <MapView
+                  ref={mapRef}
+                  style={styles.map}
+                  initialRegion={{
+                    latitude,
+                    longitude,
+                    latitudeDelta: 0.01,
+                    longitudeDelta: 0.01,
+                  }}
+                  onPress={(e) => {
+                    const { latitude: lat, longitude: lng } = e.nativeEvent.coordinate;
+                    setLatitude(lat);
+                    setLongitude(lng);
+                  }}
+                >
+                  <Marker
+                    coordinate={{ latitude, longitude }}
+                    draggable
+                    onDragEnd={(e) => {
+                      const { latitude: lat, longitude: lng } = e.nativeEvent.coordinate;
+                      setLatitude(lat);
+                      setLongitude(lng);
+                    }}
+                  />
+                </MapView>
+                <View style={styles.mapFooter}>
+                  <Text style={styles.locationText}>
+                    {latitude.toFixed(5)}, {longitude.toFixed(5)}
                   </Text>
                   <TouchableOpacity
-                    style={{
-                      backgroundColor: '#4caf50',
-                      padding: 12,
-                      borderRadius: 10,
-                      alignItems: 'center',
-                      marginBottom: 8,
-                    }}
+                    style={styles.locationButton}
+                    activeOpacity={0.85}
                     onPress={shareLiveLocation}
                   >
-                    <Text style={{ color: '#fff', fontWeight: '600' }}>Share Live Location</Text>
+                    <Ionicons name="navigate" size={16} color="#fff" />
+                    <Text style={styles.locationButtonText}>Use My Location</Text>
                   </TouchableOpacity>
-                  <Text style={{ color: '#888', fontSize: 12 }}>
-                    (Tap to update your current location)
-                  </Text>
                 </View>
               </>
-              // <MapView
-              //   style={{ flex: 1, borderRadius: 12 }}
-              //   initialRegion={{
-              //     latitude,
-              //     longitude,
-              //     latitudeDelta: 0.01,
-              //     longitudeDelta: 0.01,
-              //   }}
-              //   onPress={(e) => {
-              //     const { latitude, longitude } = e.nativeEvent.coordinate;
-              //     setLatitude(latitude);
-              //     setLongitude(longitude);
-              //   }}
-              // >
-              //   <Marker coordinate={{ latitude, longitude }} />
-              // </MapView>
             ) : (
-              <Text style={{ color: '#777' }}>{locationError || 'Finding Your Location...'}</Text>
+              <View style={styles.mapLoading}>
+                <Text style={{ color: colors.inkSoft }}>{locationError || 'Finding Your Location...'}</Text>
+              </View>
             )}
           </View>
 
@@ -258,40 +305,41 @@ export default function CheckoutScreen() {
                   styles.paymentOption,
                   selectedMethod === method && styles.paymentOptionSelected,
                 ]}
+                activeOpacity={0.8}
                 onPress={() => setSelectedMethod(method as any)}
               >
-                <Text style={styles.paymentText}>{method.toUpperCase()}</Text>
+                <Ionicons
+                  name={method === 'card' ? 'card-outline' : 'cash-outline'}
+                  size={20}
+                  color={selectedMethod === method ? colors.primaryDark : colors.inkSoft}
+                />
+                <Text
+                  style={[
+                    styles.paymentText,
+                    selectedMethod === method && styles.paymentTextSelected,
+                  ]}
+                >
+                  {method.toUpperCase()}
+                </Text>
+                <Ionicons
+                  name={selectedMethod === method ? 'radio-button-on' : 'radio-button-off'}
+                  size={20}
+                  color={selectedMethod === method ? colors.primary : colors.lineStrong}
+                  style={{ marginLeft: 'auto' }}
+                />
               </TouchableOpacity>
             ))}
           </View>
 
-          <TouchableOpacity style={styles.confirmButton} onPress={handlePlaceOrder}>
+          <TouchableOpacity style={styles.confirmButton} activeOpacity={0.85} onPress={handlePlaceOrder}>
             <Text style={styles.confirmButtonText}>Place Order</Text>
           </TouchableOpacity>
 
-          
+
         </ScrollView>
 
         {/* Fixed Bottom Navigation */}
-        <View style={styles.bottomNav}>
-          <TouchableOpacity onPress={() => router.push('/screens/home')}>
-            <Text style={styles.navText}>🏠 Home</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => router.push('/screens/cart')}>
-            <Text style={styles.navText}>🛒 Cart</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => router.push('/screens/orders')}>
-            <Text style={styles.navText}>📦 Orders</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={async () => {
-              await logout();
-              router.replace('/screens/login');
-            }}
-          >
-            <Text style={styles.navText}>👤 Logout</Text>
-          </TouchableOpacity>
-        </View>
+        <BottomNav variant="customer" active="cart" />
       </View>
     </LinearGradient>
     </SafeAreaView>
@@ -301,109 +349,149 @@ export default function CheckoutScreen() {
 const styles = StyleSheet.create({
   container: {
     padding: 16,
+    paddingTop: 24,
     paddingBottom: 160, // room for nav
   },
   header: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#1b5e20',
+    fontSize: 26,
+    fontWeight: '800',
+    color: colors.ink,
+    letterSpacing: -0.4,
     marginBottom: 16,
   },
   subHeader: {
-    fontSize: 20,
-    fontWeight: '600',
-    marginBottom: 8,
-    color: '#2e7d32',
+    fontSize: 17,
+    fontWeight: '700',
+    marginBottom: 12,
+    color: colors.ink,
   },
   card: {
-    backgroundColor: '#ffffffdd',
+    backgroundColor: colors.surface,
     padding: 16,
-    borderRadius: 16,
-    marginBottom: 16,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    marginBottom: 14,
+    ...shadows.card,
   },
   itemRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   itemText: {
-    fontSize: 16,
-    color: '#333',
+    fontSize: 15,
+    color: colors.inkMid,
+  },
+  itemPrice: {
+    fontSize: 15,
+    color: colors.ink,
+    fontWeight: '600',
   },
   totalRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#ccc',
-    paddingTop: 8,
+    borderTopColor: colors.line,
+    paddingTop: 10,
   },
   totalText: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1b5e20',
+    fontSize: 17,
+    fontWeight: '800',
+    color: colors.ink,
   },
   input: {
-    backgroundColor: '#f0f0f0',
-    padding: 12,
-    borderRadius: 10,
+    backgroundColor: colors.surfaceSoft,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: radius.sm,
     marginBottom: 10,
-    fontSize: 16,
+    fontSize: 15,
+    color: colors.ink,
+  },
+  mapCard: {
+    height: 360,
+    padding: 0,
+    overflow: 'hidden',
+  },
+  mapHeader: {
+    marginBottom: 0,
+    padding: 16,
+    paddingBottom: 10,
+  },
+  map: {
+    flex: 1,
+  },
+  mapLoading: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  mapFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 14,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    backgroundColor: colors.surface,
+  },
+  locationText: {
+    color: colors.inkMid,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  locationButton: {
+    backgroundColor: colors.primary,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: radius.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  locationButtonText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 13,
   },
   confirmButton: {
-    backgroundColor: '#4caf50',
+    backgroundColor: colors.primary,
     padding: 16,
-    borderRadius: 16,
+    borderRadius: radius.md,
     alignItems: 'center',
     marginBottom: 12,
+    ...shadows.card,
   },
   confirmButtonText: {
     color: '#fff',
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  backButton: {
-    backgroundColor: '#9e9e9e',
-    padding: 12,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  backButtonText: {
-    color: '#fff',
     fontSize: 16,
+    fontWeight: '700',
   },
   paymentOption: {
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 12,
-    marginVertical: 6,
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.md,
+    marginVertical: 5,
+    backgroundColor: colors.surfaceSoft,
   },
   paymentOptionSelected: {
-    borderColor: '#4caf50',
-    backgroundColor: '#e8f5e9',
+    borderColor: colors.primary,
+    backgroundColor: colors.primaryFaint,
   },
   paymentText: {
-    fontSize: 16,
-  },
-  bottomNav: {
-    position: 'absolute',
-    bottom: 1,
-    left: 6,
-    right: 6,
-    backgroundColor: '#ffffff',
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingVertical: 12,
-    borderTopColor: '#ddd',
-    borderTopWidth: 1,
-    zIndex: 100,
-    elevation: 10,
-  },
-  navText: {
-    fontSize: 16,
-    color: '#4CAF50',
+    fontSize: 15,
     fontWeight: '600',
+    color: colors.inkMid,
+  },
+  paymentTextSelected: {
+    color: colors.primaryDark,
   },
 });

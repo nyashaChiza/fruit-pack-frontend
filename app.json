@@ -2,6 +2,10 @@
   "expo": {
     "name": "Fruit-Pack",
     "slug": "Fruit-Pack",
+    "userInterfaceStyle": "automatic",
+    "web": {
+      "bundler": "metro"
+    },
     "plugins": [
       "expo-font"
     ],

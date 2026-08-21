@@ -15,8 +15,10 @@ import { getToken, logout } from '../../lib/auth';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import * as Font from 'expo-font';
-import * as FileSystem from 'expo-file-system';
+import BottomNav from '../../lib/BottomNav';
+import { colors, radius, shadows } from '../../lib/theme';
 
 const { width } = Dimensions.get('window');
 
@@ -31,7 +33,6 @@ export default function Home() {
   const router = useRouter();
   const [categories, setCategories] = useState([]);
   const [fruits, setFruits] = useState([]);
-  const [cachedImages, setCachedImages] = useState({});
   const [token, setToken] = useState<string | null>(null);
   const [fontsLoaded, setFontsLoaded] = useState(false);
 
@@ -71,23 +72,6 @@ export default function Home() {
         api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
         const res = await api.get('/products/');
         setFruits(res.data);
-
-        // Cache images in background
-        const imageMap = {};
-        await Promise.all(
-          res.data.map(async (item) => {
-            const imageUrl = `${api.defaults.baseURL}products/images/${item.image}`;
-            const localUri = `${FileSystem.cacheDirectory}${item.image}`;
-            const fileInfo = await FileSystem.getInfoAsync(localUri);
-            if (!fileInfo.exists) {
-              await FileSystem.downloadAsync(imageUrl, localUri, {
-                headers: { Authorization: `Bearer ${token}` },
-              });
-            }
-            imageMap[item.id] = localUri;
-          })
-        );
-        setCachedImages(imageMap);
       } catch (err: any) {
         console.error('Error fetching fruits:', err.response?.data || err.message);
       }
@@ -110,17 +94,34 @@ export default function Home() {
   };
 
   const renderFruitItem = ({ item }) => (
-    <TouchableOpacity style={styles.productCard} onPress={() => handleFruitPress(item)}>
+    <TouchableOpacity
+      style={styles.productCard}
+      activeOpacity={0.8}
+      onPress={() => handleFruitPress(item)}
+    >
       <Image
-        source={{ uri: cachedImages[item.id] || `${api.defaults.baseURL}products/images/${item.image}` }}
+        source={{ uri: item.image }}
         style={styles.productImage}
       />
       <View style={styles.productDetails}>
-        <Text style={styles.productName}>{item.name}</Text>
-        <Text style={styles.productPrice}>R{item.price?.toFixed(2)}/{item.unit}</Text>
-        <Text style={styles.productDescription}>{item.description}</Text>
-        <Text style={styles.productCategory}>{item.category_name}</Text>
+        <View style={styles.productTopRow}>
+          <Text style={styles.productName} numberOfLines={1}>{item.name}</Text>
+          <View style={styles.categoryPill}>
+            <Text style={styles.categoryPillText}>{item.category_name}</Text>
+          </View>
+        </View>
+        <Text style={styles.productPrice}>
+          R{item.price?.toFixed(2)}
+          <Text style={styles.productUnit}> /{item.unit}</Text>
+        </Text>
+        <Text style={styles.productDescription} numberOfLines={2}>{item.description}</Text>
       </View>
+      <Ionicons
+        name="chevron-forward"
+        size={18}
+        color={colors.inkSoft}
+        style={styles.productChevron}
+      />
     </TouchableOpacity>
   );
 
@@ -128,15 +129,19 @@ export default function Home() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <LinearGradient colors={["#a8e6cf", "#dcedc1"]} style={{ flex: 1 }}>
+      <LinearGradient colors={[colors.pageStart, colors.pageEnd]} style={{ flex: 1 }}>
         <View style={styles.container}>
-          <ScrollView contentContainerStyle={styles.scrollContent}>
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
             {/* Search + Banner + Categories + Popular Fruits */}
             <View style={styles.header}>
               <View style={styles.searchBox}>
+                <Ionicons name="search" size={18} color={colors.inkSoft} style={styles.searchIcon} />
                 <TextInput
                   placeholder="Search fruits..."
-                  placeholderTextColor="#4CAF50"
+                  placeholderTextColor={colors.inkSoft}
                   style={styles.searchInput}
                 />
               </View>
@@ -155,50 +160,43 @@ export default function Home() {
 
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Categories</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                {categories.map((cat) => (
-                  <View key={cat.id} style={styles.categoryCard}>
-                    <Text style={styles.categoryIcon}>{cat.icon}</Text>
-                    <Text style={styles.categoryText}>{cat.name}</Text>
-                  </View>
-                ))}
-              </ScrollView>
+              {categories.length === 0 ? (
+                <Text style={styles.emptyHint}>No categories yet.</Text>
+              ) : (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  {categories.map((cat) => (
+                    <View key={cat.id} style={styles.categoryCard}>
+                      <Text style={styles.categoryIcon}>{cat.icon}</Text>
+                      <Text style={styles.categoryText}>{cat.name}</Text>
+                    </View>
+                  ))}
+                </ScrollView>
+              )}
             </View>
 
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Popular Fruits</Text>
-              <FlatList
-                data={fruits}
-                renderItem={renderFruitItem}
-                keyExtractor={(item) => item.id.toString()}
-                scrollEnabled={false}
-                initialNumToRender={8}
-                windowSize={10}
-                maxToRenderPerBatch={8}
-              />
+              {fruits.length === 0 ? (
+                <View style={styles.emptyFruits}>
+                  <Ionicons name="leaf-outline" size={28} color={colors.inkSoft} />
+                  <Text style={styles.emptyHint}>No fruits available right now.</Text>
+                </View>
+              ) : (
+                <FlatList
+                  data={fruits}
+                  renderItem={renderFruitItem}
+                  keyExtractor={(item) => item.id.toString()}
+                  scrollEnabled={false}
+                  initialNumToRender={8}
+                  windowSize={10}
+                  maxToRenderPerBatch={8}
+                />
+              )}
             </View>
           </ScrollView>
 
           {/* Fixed Bottom Navigation */}
-          <View style={styles.bottomNav}>
-            <TouchableOpacity onPress={() => router.push('/screens/home')}>
-              <Text style={styles.navText}>🏠 Home</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => router.push('/screens/cart')}>
-              <Text style={styles.navText}>🛒 Cart</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => router.push('/screens/orders')}>
-              <Text style={styles.navText}>📦 Orders</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={async () => {
-                await logout();
-                router.replace('/screens/login');
-              }}
-            >
-              <Text style={styles.navText}>👤 Logout</Text>
-            </TouchableOpacity>
-          </View>
+          <BottomNav variant="customer" active="home" />
         </View>
       </LinearGradient>
     </SafeAreaView>
@@ -208,29 +206,40 @@ export default function Home() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#e8f5e9',
+    backgroundColor: colors.background,
   },
   container: {
+    flex: 1,
+  },
+  scrollContent: {
     padding: 16,
-    paddingBottom: 80,
+    paddingBottom: 110,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 16,
   },
   searchBox: {
     flex: 1,
-    marginRight: 10,
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.line,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    ...shadows.card,
+  },
+  searchIcon: {
+    marginRight: 8,
   },
   searchInput: {
-    fontSize: 16,
-    color: '#2e7d32',
+    flex: 1,
+    fontSize: 15,
+    color: colors.ink,
+    paddingVertical: 12,
   },
   banner: {
     marginBottom: 24,
@@ -238,7 +247,7 @@ const styles = StyleSheet.create({
   bannerImage: {
     width: width - 32,
     height: 160,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     marginRight: 12,
   },
   section: {
@@ -246,89 +255,110 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 20,
-    fontWeight: '600',
-    color: '#1b5e20',
+    fontWeight: '700',
+    color: colors.ink,
+    letterSpacing: -0.3,
     marginBottom: 12,
   },
   categoryCard: {
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 12,
+    paddingVertical: 12,
     paddingHorizontal: 18,
-    borderRadius: 12,
-    marginRight: 18,
-    elevation: 2,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    marginRight: 10,
+    ...shadows.card,
   },
   categoryIcon: {
     fontSize: 24,
     marginBottom: 4,
   },
   categoryText: {
-    fontSize: 14,
-    color: '#1b5e20',
-    fontWeight: '500',
+    fontSize: 13,
+    color: colors.inkMid,
+    fontWeight: '600',
   },
   productCard: {
     flexDirection: 'row',
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    marginBottom: 16,
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    marginBottom: 12,
     overflow: 'hidden',
-    elevation: 2,
+    ...shadows.card,
   },
   productImage: {
-    width: 100,
-    height: 100,
+    width: 92,
+    height: 92,
+    borderRadius: radius.md,
+    margin: 10,
+    backgroundColor: colors.primaryFaint,
   },
   productDetails: {
     flex: 1,
-    padding: 12,
+    paddingVertical: 12,
+    paddingRight: 4,
     justifyContent: 'center',
   },
+  productTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   productName: {
-    fontSize: 18,
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.ink,
+    marginRight: 8,
+  },
+  categoryPill: {
+    backgroundColor: colors.primarySoft,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  categoryPillText: {
+    fontSize: 11,
     fontWeight: '600',
-    color: '#2e7d32',
-  },
-  productUnit: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#2e7d32',
-  },
-  productDescription: {
-    fontSize: 13,
-    fontWeight: '400',
-    color: '#2f332e',
-  },
-  productCategory: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#1f241e',
+    color: colors.primaryDark,
   },
   productPrice: {
     fontSize: 16,
-    color: '#555',
-    fontWeight: '900',
+    color: colors.primaryDark,
+    fontWeight: '800',
     marginTop: 4,
   },
-  bottomNav: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: '#ffffff',
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingVertical: 12,
-    borderTopColor: '#ddd',
-    borderTopWidth: 1,
-    zIndex: 100,
-    elevation: 10,
+  productUnit: {
+    fontSize: 13,
+    color: colors.inkSoft,
+    fontWeight: '500',
   },
-  navText: {
-    fontSize: 16,
-    color: '#4CAF50',
-    fontWeight: '600',
+  productDescription: {
+    fontSize: 13,
+    color: colors.inkSoft,
+    marginTop: 4,
+    lineHeight: 18,
+  },
+  productChevron: {
+    marginRight: 10,
+  },
+  emptyHint: {
+    fontSize: 13,
+    color: colors.inkSoft,
+  },
+  emptyFruits: {
+    alignItems: 'center',
+    paddingVertical: 28,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    gap: 8,
   },
 });

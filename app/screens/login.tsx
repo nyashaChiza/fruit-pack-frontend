@@ -7,26 +7,13 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
-  Alert,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { login, getUserDetails } from '../../lib/auth';
 import { useRouter } from 'expo-router';
-
-// === Reusable theme ===
-const theme = {
-  colors: {
-    primary: '#4dd179',
-    background: '#f0fdf4',
-    textDark: '#2f855a',
-    textLight: '#888',
-    card: 'rgba(255, 255, 255, 0.95)',
-  },
-  spacing: {
-    input: 12,
-    cardPadding: 24,
-    marginBottom: 16,
-  },
-};
+import { useToast } from '../../lib/Toast';
+import { colors, radius, shadows } from '../../lib/theme';
 
 export default function Login() {
   const [username, setUsername] = useState('');
@@ -34,24 +21,23 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [user, setUser] = useState<any>(null); // <-- Add this line
   const router = useRouter();
+  const { showToast } = useToast();
 
   async function handleLogin() {
+    if (!username || !password) {
+      showToast('Enter your username and password.', 'error');
+      return;
+    }
     try {
       setLoading(true);
-      if (!username || !password) {
-        Alert.alert('Username and password are required');
-        setLoading(false);
-        return;
-      }
       const response = await login(username, password);
-      
-      const userDetails = await getUserDetails(response); 
 
+      const userDetails = await getUserDetails(response);
 
       // Save user details in state
       setUser(response); // <-- Save user info
 
-      Alert.alert('Login successful', 'Welcome back!');
+      showToast('Welcome back!', 'success');
 
       if (userDetails.role === 'driver') {
         router.replace('/driver/home');
@@ -59,107 +45,135 @@ export default function Login() {
       }
       router.replace('/screens/home');
     } catch (err: any) {
-      Alert.alert('Login failed', err?.response?.data?.detail || 'Unknown error');
+      showToast(err?.message || 'Login failed. Please try again.', 'error');
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <View style={styles.overlay} />
+    <LinearGradient colors={[colors.heroStart, colors.heroEnd]} style={{ flex: 1 }}>
+      <KeyboardAvoidingView
+        style={styles.container}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <View style={styles.overlay} />
 
-      <View style={styles.card}>
-        <Text style={styles.title}>Welcome Back</Text>
+        <View style={styles.card}>
+          <View style={styles.logoCircle}>
+            <Ionicons name="person" size={26} color={colors.primary} />
+          </View>
+          <Text style={styles.title}>Welcome Back</Text>
+          <Text style={styles.subtitle}>Log in to continue shopping</Text>
 
-        <TextInput
-          style={styles.input}
-          placeholder="Username"
-          placeholderTextColor={theme.colors.textLight}
-          value={username}
-          onChangeText={setUsername}
-          autoCapitalize="none"
-        />
-        <TextInput
-          style={styles.input}
-          placeholder="Password"
-          placeholderTextColor={theme.colors.textLight}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-        />
+          <TextInput
+            style={styles.input}
+            placeholder="Username"
+            placeholderTextColor={colors.inkSoft}
+            value={username}
+            onChangeText={setUsername}
+            autoCapitalize="none"
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Password"
+            placeholderTextColor={colors.inkSoft}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+          />
 
-        <TouchableOpacity style={styles.button} onPress={handleLogin} disabled={loading}>
-          <Text style={styles.buttonText}>{loading ? 'Logging in...' : 'Login'}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.button, styles.BackButton]}
-          onPress={() => router.push('/')}
-        >
-          <Text style={styles.buttonText}>Back</Text>
-        </TouchableOpacity>
-      </View>
-    </KeyboardAvoidingView>
+          <TouchableOpacity
+            style={styles.button}
+            activeOpacity={0.85}
+            onPress={handleLogin}
+            disabled={loading}
+          >
+            <Text style={styles.buttonText}>{loading ? 'Logging in...' : 'Login'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.button, styles.backButton]}
+            activeOpacity={0.85}
+            onPress={() => router.push('/')}
+          >
+            <Text style={[styles.buttonText, styles.backButtonText]}>Back</Text>
+          </TouchableOpacity>
+        </View>
+      </KeyboardAvoidingView>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.05)',
+    backgroundColor: 'rgba(0,0,0,0.06)',
   },
   card: {
-    backgroundColor: theme.colors.card,
-    borderRadius: 20,
-    padding: theme.spacing.cardPadding,
-    width: '85%',
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 10,
-    elevation: 8,
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
+    padding: 28,
+    width: '86%',
+    ...shadows.raised,
+  },
+  logoCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    marginBottom: 14,
   },
   title: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: theme.colors.textDark,
-    marginBottom: 20,
+    fontSize: 24,
+    fontWeight: '800',
+    color: colors.ink,
+    letterSpacing: -0.4,
     textAlign: 'center',
   },
+  subtitle: {
+    fontSize: 14,
+    color: colors.inkSoft,
+    textAlign: 'center',
+    marginTop: 4,
+    marginBottom: 22,
+  },
   input: {
-    backgroundColor: theme.colors.background,
-    padding: theme.spacing.input,
-    borderRadius: 10,
-    marginBottom: theme.spacing.marginBottom,
+    backgroundColor: colors.surfaceSoft,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    borderRadius: radius.sm,
+    marginBottom: 12,
     fontSize: 16,
-    color: '#222',
+    color: colors.ink,
   },
   button: {
-    backgroundColor: theme.colors.primary,
-    paddingVertical: 14,
-    borderRadius: 10,
+    backgroundColor: colors.primary,
+    paddingVertical: 15,
+    borderRadius: radius.md,
     alignItems: 'center',
     marginTop: 10,
   },
-  BackButton: {
-    backgroundColor: '#d3dbd7',
-    paddingVertical: 14,
-    borderRadius: 10,
-    alignItems: 'center',
-    marginTop: 10,
+  backButton: {
+    backgroundColor: colors.surfaceSoft,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   buttonText: {
     color: '#fff',
-    fontWeight: '600',
+    fontWeight: '700',
     fontSize: 16,
+  },
+  backButtonText: {
+    color: colors.inkMid,
   },
 });

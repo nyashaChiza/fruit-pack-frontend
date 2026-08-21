@@ -14,9 +14,11 @@ import React, { useEffect, useState } from 'react';
 import * as Font from 'expo-font';
 import { useCart } from '../../lib/CartContext';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import api from '../../lib/api';
 import { getToken, logout } from '../../lib/auth';
+import BottomNav from '../../lib/BottomNav';
+import { colors, radius, shadows } from '../../lib/theme';
 
 const { width } = Dimensions.get('window');
 
@@ -40,56 +42,70 @@ export default function CartScreen() {
   if (!fontsLoaded) return null;
 
   return (
-    <SafeAreaView style={{ flex: 1 }}>
-      <LinearGradient colors={['#a8e6cf', '#dcedc1']} style={{ flex: 1 }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+      <LinearGradient colors={[colors.pageStart, colors.pageEnd]} style={{ flex: 1 }}>
         <View style={{ flex: 1 }}>
           <ScrollView
             contentContainerStyle={[
               styles.container,
               { paddingBottom: 220 }, // Ensure enough space for bottom nav
             ]}
+            showsVerticalScrollIndicator={false}
           >
-            <Text style={styles.heading}>🛒 Your Cart</Text>
+            <Text style={styles.heading}>Your Cart</Text>
+            <Text style={styles.subheading}>
+              {cart.length === 0
+                ? 'Ready when you are'
+                : `${cart.length} item${cart.length > 1 ? 's' : ''} in your basket`}
+            </Text>
 
             {cart.length === 0 ? (
-              <Text style={styles.emptyText}>Your cart is empty.</Text>
+              <View style={styles.emptyState}>
+                <View style={styles.emptyIconCircle}>
+                  <Ionicons name="cart-outline" size={32} color={colors.primary} />
+                </View>
+                <Text style={styles.emptyText}>Your cart is empty.</Text>
+              </View>
             ) : (
               cart.map((item) => (
                 <View key={item.id} style={styles.card}>
                   <Image
-                    source={{
-                      uri: `${api.defaults.baseURL}products/images/${item.image_name}`,
-                    }}
+                    source={{ uri: item.image_name }}
                     style={styles.image}
                   />
                   <View style={styles.info}>
-                    <Text style={styles.name}>{item.name}</Text>
+                    <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
                     <Text style={styles.price}>R{item.price.toFixed(2)}</Text>
 
-                    <View style={styles.controls}>
+                    <View style={styles.controlsRow}>
+                      <View style={styles.controls}>
+                        <TouchableOpacity
+                          onPress={() =>
+                            updateQuantity(item.id, Math.max(item.quantity - 1, 1))
+                          }
+                          style={styles.qtyButton}
+                          activeOpacity={0.7}
+                        >
+                          <Ionicons name="remove" size={18} color={colors.primaryDark} />
+                        </TouchableOpacity>
+                        <Text style={styles.qtyCount}>{item.quantity}</Text>
+                        <TouchableOpacity
+                          onPress={() => updateQuantity(item.id, item.quantity + 1)}
+                          style={styles.qtyButton}
+                          activeOpacity={0.7}
+                        >
+                          <Ionicons name="add" size={18} color={colors.primaryDark} />
+                        </TouchableOpacity>
+                      </View>
+
                       <TouchableOpacity
-                        onPress={() =>
-                          updateQuantity(item.id, Math.max(item.quantity - 1, 1))
-                        }
-                        style={styles.qtyButton}
+                        onPress={() => removeFromCart(item.id)}
+                        style={styles.removeButton}
+                        activeOpacity={0.7}
                       >
-                        <Text style={styles.qtyText}>−</Text>
-                      </TouchableOpacity>
-                      <Text style={styles.qtyCount}>{item.quantity}</Text>
-                      <TouchableOpacity
-                        onPress={() => updateQuantity(item.id, item.quantity + 1)}
-                        style={styles.qtyButton}
-                      >
-                        <Text style={styles.qtyText}>+</Text>
+                        <Ionicons name="trash-outline" size={16} color={colors.danger} />
                       </TouchableOpacity>
                     </View>
-
-                    <TouchableOpacity
-                      onPress={() => removeFromCart(item.id)}
-                      style={styles.removeButton}
-                    >
-                      <Text style={styles.removeButtonText}>🗑 Remove</Text>
-                    </TouchableOpacity>
                   </View>
                 </View>
               ))
@@ -99,34 +115,24 @@ export default function CartScreen() {
           {/* Checkout Summary */}
           {cart.length > 0 && (
             <View style={styles.checkoutCard}>
-              <Text style={styles.total}>Total: R{total.toFixed(2)}</Text>
+              <View style={styles.totalRow}>
+                <Text style={styles.totalLabel}>Total</Text>
+                <Text style={styles.total}>R{total.toFixed(2)}</Text>
+              </View>
 
-              <TouchableOpacity style={styles.checkoutButton} onPress={handleCheckout}>
+              <TouchableOpacity
+                style={styles.checkoutButton}
+                onPress={handleCheckout}
+                activeOpacity={0.85}
+              >
                 <Text style={styles.checkoutText}>Checkout</Text>
+                <Ionicons name="arrow-forward" size={18} color="#fff" />
               </TouchableOpacity>
             </View>
           )}
 
           {/* Fixed Bottom Navigation */}
-          <View style={[styles.bottomNav, { position: 'absolute', left: 0, right: 0, bottom: 0 }]}>
-            <TouchableOpacity onPress={() => router.push('/screens/home')}>
-              <Text style={styles.navText}>🏠 Home</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => router.push('/screens/cart')}>
-              <Text style={styles.navText}>🛒 Cart</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => router.push('/screens/orders')}>
-              <Text style={styles.navText}>📦 Orders</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={async () => {
-                await logout();
-                router.replace('/screens/login');
-              }}
-            >
-              <Text style={styles.navText}>👤 Logout</Text>
-            </TouchableOpacity>
-          </View>
+          <BottomNav variant="customer" active="cart" />
         </View>
       </LinearGradient>
     </SafeAreaView>
@@ -136,152 +142,150 @@ export default function CartScreen() {
 const styles = StyleSheet.create({
   container: {
     padding: 16,
-    paddingTop: 50,
+    paddingTop: 24,
     paddingBottom: 220,
   },
   heading: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#1b5e20',
-    marginBottom: 16,
-    textAlign: 'center',
+    fontSize: 26,
+    fontWeight: '800',
+    color: colors.ink,
+    letterSpacing: -0.4,
+  },
+  subheading: {
+    fontSize: 14,
+    color: colors.inkSoft,
+    marginTop: 2,
+    marginBottom: 18,
+  },
+  emptyState: {
+    alignItems: 'center',
+    marginTop: 48,
+  },
+  emptyIconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
   },
   emptyText: {
     textAlign: 'center',
-    fontSize: 16,
-    color: '#666',
-    marginTop: 32,
+    fontSize: 15,
+    color: colors.inkSoft,
   },
   card: {
-    backgroundColor: '#ffffffdd',
-    borderRadius: 20,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
     padding: 12,
-    marginBottom: 16,
+    marginBottom: 12,
     flexDirection: 'row',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 3,
+    ...shadows.card,
   },
   image: {
-    width: 90,
-    height: 90,
-    borderRadius: 12,
+    width: 84,
+    height: 84,
+    borderRadius: radius.md,
     marginRight: 12,
+    backgroundColor: colors.primaryFaint,
   },
   info: {
     flex: 1,
     justifyContent: 'space-between',
   },
   name: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1b5e20',
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.ink,
   },
   price: {
-    fontSize: 18,
-    color: '#388e3c',
-    fontWeight: '900',
-    marginTop: 4,
+    fontSize: 15,
+    color: colors.primaryDark,
+    fontWeight: '800',
+    marginTop: 2,
+  },
+  controlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
   },
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 8,
+    backgroundColor: colors.surfaceSoft,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.sm,
+    padding: 2,
   },
   qtyButton: {
-    backgroundColor: '#c8e6c9',
-    padding: 10,
-    borderRadius: 10,
-    width: 40,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.sm - 2,
+    width: 32,
+    height: 32,
     alignItems: 'center',
-  },
-  qtyText: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#2e7d32',
+    justifyContent: 'center',
   },
   qtyCount: {
-    marginHorizontal: 12,
-    fontSize: 18,
-    fontWeight: '600',
+    marginHorizontal: 14,
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.ink,
+    minWidth: 18,
+    textAlign: 'center',
   },
   removeButton: {
-    backgroundColor: '#e64e43',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 7,
-    marginTop: 10,
-    alignSelf: 'flex-start',
-  },
-  removeButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
+    backgroundColor: colors.dangerSoft,
+    width: 34,
+    height: 34,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   checkoutCard: {
     position: 'absolute',
-    bottom: 80,
+    bottom: 78,
+    left: 12,
+    width: width - 24,
     padding: 16,
-    width: width - 16,
-    left: 8,
-    backgroundColor: '#ffffffee',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 6,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    ...shadows.raised,
+  },
+  totalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  totalLabel: {
+    fontSize: 15,
+    color: colors.inkSoft,
+    fontWeight: '600',
   },
   total: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#1b5e20',
-    marginBottom: 10,
-    textAlign: 'center',
+    color: colors.ink,
   },
   checkoutButton: {
-    backgroundColor: '#4caf50',
-    padding: 14,
-    borderRadius: 16,
+    backgroundColor: colors.primary,
+    paddingVertical: 15,
+    borderRadius: radius.md,
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 10,
+    justifyContent: 'center',
+    gap: 8,
   },
   checkoutText: {
     color: '#fff',
     fontSize: 16,
     fontWeight: '700',
-  },
-  backButton: {
-    backgroundColor: '#9e9e9e',
-    padding: 12,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  backButtonText: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  bottomNav: {
-    position: 'absolute',
-    bottom: 25,
-    left: 5,
-    right: 5,
-    backgroundColor: '#ffffff',
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingVertical: 12,
-    borderTopColor: '#ddd',
-    borderTopWidth: 1,
-    zIndex: 100,
-    elevation: 10,
-  },
-  navText: {
-    fontSize: 16,
-    color: '#4CAF50',
-    fontWeight: '600',
   },
 });

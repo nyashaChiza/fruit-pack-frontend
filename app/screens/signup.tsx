@@ -8,11 +8,14 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
-  Alert,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 
 import api from '../../lib/api';
 import { router } from 'expo-router';
+import { useToast } from '../../lib/Toast';
+import { colors, radius, shadows } from '../../lib/theme';
 
 
 
@@ -22,10 +25,11 @@ export default function Signup() {
   const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const { showToast } = useToast();
 
   async function handleSignup() {
     if (!email || !password || !username || !fullName) {
-      Alert.alert('All fields are required.');
+      showToast('Please fill in all fields.', 'error');
       return;
     }
 
@@ -38,129 +42,154 @@ export default function Signup() {
         password,
         is_active: true,
       };
-      const res = await api.post('users/', payload);
-      // await saveToken(res.data.token);
-      Alert.alert('Signup successful', 'You can now log in with your credentials.');
-      // Optionally, you can redirect to the login page
+      await api.post('users/', payload);
+      showToast('Account created! You can now log in.', 'success');
       router.replace('/screens/login');
     } catch (e: any) {
-      console.error(e);
-      Alert.alert('Signup failed', e?.response?.data?.detail || 'Please try again.');
+      showToast(e?.response?.data?.detail || 'Signup failed. Please try again.', 'error');
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <View style={styles.overlay} />
+    <LinearGradient colors={[colors.heroStart, colors.heroEnd]} style={{ flex: 1 }}>
+      <KeyboardAvoidingView
+        style={styles.container}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <View style={styles.overlay} />
 
-      <View style={styles.card}>
-        <Text style={styles.title}>Create Your Account</Text>
+        <View style={styles.card}>
+          <View style={styles.logoCircle}>
+            <Ionicons name="person-add" size={24} color={colors.primary} />
+          </View>
+          <Text style={styles.title}>Create Your Account</Text>
+          <Text style={styles.subtitle}>Join Fruit-Pack in a few seconds</Text>
 
-        <TextInput
-          style={styles.input}
-          placeholder="Full Name"
-          placeholderTextColor="#888"
-          value={fullName}
-          onChangeText={setFullName}
-        />
-        <TextInput
-          style={styles.input}
-          placeholder="Username"
-          placeholderTextColor="#888"
-          value={username}
-          onChangeText={setUsername}
-        />
-        <TextInput
-          style={styles.input}
-          placeholder="Email"
-          placeholderTextColor="#888"
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-        />
-        <TextInput
-          style={styles.input}
-          placeholder="Password"
-          placeholderTextColor="#888"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-        />
+          <TextInput
+            style={styles.input}
+            placeholder="Full Name"
+            placeholderTextColor={colors.inkSoft}
+            value={fullName}
+            onChangeText={setFullName}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Username"
+            placeholderTextColor={colors.inkSoft}
+            value={username}
+            onChangeText={setUsername}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Email"
+            placeholderTextColor={colors.inkSoft}
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Password"
+            placeholderTextColor={colors.inkSoft}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+          />
 
-        <TouchableOpacity style={styles.button} onPress={handleSignup} disabled={loading}>
-          <Text style={styles.buttonText}>{loading ? 'Signing up...' : 'Sign Up'}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.button, styles.BackButton]}
-          onPress={() => router.push('/')}
-        >
-          <Text style={styles.buttonText}>Back</Text>
-        </TouchableOpacity>
-      </View>
-    </KeyboardAvoidingView>
+          <TouchableOpacity
+            style={styles.button}
+            activeOpacity={0.85}
+            onPress={handleSignup}
+            disabled={loading}
+          >
+            <Text style={styles.buttonText}>{loading ? 'Signing up...' : 'Sign Up'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.button, styles.backButton]}
+            activeOpacity={0.85}
+            onPress={() => router.push('/')}
+          >
+            <Text style={[styles.buttonText, styles.backButtonText]}>Back</Text>
+          </TouchableOpacity>
+        </View>
+      </KeyboardAvoidingView>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#4dd179',
     justifyContent: 'center',
     alignItems: 'center',
   },
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.05)',
+    backgroundColor: 'rgba(0,0,0,0.06)',
   },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.95)',
-    borderRadius: 20,
-    padding: 24,
-    width: '85%',
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 10,
-    elevation: 8,
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
+    padding: 28,
+    width: '86%',
+    ...shadows.raised,
+  },
+  logoCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    marginBottom: 14,
   },
   title: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#2f855a',
-    marginBottom: 20,
+    fontSize: 24,
+    fontWeight: '800',
+    color: colors.ink,
+    letterSpacing: -0.4,
     textAlign: 'center',
   },
+  subtitle: {
+    fontSize: 14,
+    color: colors.inkSoft,
+    textAlign: 'center',
+    marginTop: 4,
+    marginBottom: 22,
+  },
   input: {
-    backgroundColor: '#f0fdf4',
-    padding: 12,
-    borderRadius: 10,
+    backgroundColor: colors.surfaceSoft,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    borderRadius: radius.sm,
     marginBottom: 12,
     fontSize: 16,
-    color: '#222',
+    color: colors.ink,
   },
   button: {
-    backgroundColor: '#4dd179',
-    paddingVertical: 14,
-    borderRadius: 10,
+    backgroundColor: colors.primary,
+    paddingVertical: 15,
+    borderRadius: radius.md,
     alignItems: 'center',
     marginTop: 10,
   },
-  BackButton: {
-    backgroundColor: '#d3dbd7',
-    paddingVertical: 14,
-    borderRadius: 10,
-    alignItems: 'center',
-    marginTop: 10,
+  backButton: {
+    backgroundColor: colors.surfaceSoft,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   buttonText: {
     color: '#fff',
-    fontWeight: '600',
+    fontWeight: '700',
     fontSize: 16,
+  },
+  backButtonText: {
+    color: colors.inkMid,
   },
 });

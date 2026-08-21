@@ -29,7 +29,6 @@ export async function login(username: string, password: string): Promise<string>
     }
     return token;
   } catch (error: any) {
-    console.error('Login failed:', error?.response?.data || error.message);
     throw new Error(error?.response?.data?.detail || 'Login failed. Please try again.');
   }
 }

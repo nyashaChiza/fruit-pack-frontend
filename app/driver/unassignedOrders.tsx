@@ -10,15 +10,29 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import api from '../../lib/api';
 import { getToken, logout } from '../../lib/auth';
+import BottomNav from '../../lib/BottomNav';
+import EmptyState from '../../lib/EmptyState';
+import { colors, radius, shadows } from '../../lib/theme';
+
+const statusStyles = (status: string) => {
+  if (status === 'delivered' || status === 'completed') {
+    return { backgroundColor: colors.successSoft, color: colors.success };
+  }
+  if (status === 'cancelled') {
+    return { backgroundColor: colors.dangerSoft, color: colors.danger };
+  }
+  return { backgroundColor: colors.warningSoft, color: colors.warning };
+};
 
 export default function AvailableOrders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
-  
+
   useEffect(() => {
     const fetchOrders = async () => {
       try {
@@ -43,40 +57,54 @@ export default function AvailableOrders() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1 }}>
-      <LinearGradient colors={['#a8e6cf', '#dcedc1']} style={{ flex: 1 }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+      <LinearGradient colors={[colors.pageStart, colors.pageEnd]} style={{ flex: 1 }}>
         <View style={{ flex: 1 }}>
-          <ScrollView contentContainerStyle={styles.container}>
+          <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
             <Text style={styles.title}>Available Orders</Text>
 
             {loading ? (
-              <ActivityIndicator size="large" color="#4caf50" style={{ marginTop: 32 }} />
+              <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 32 }} />
             ) : orders.length === 0 ? (
-              <Text style={styles.emptyText}>No orders found.</Text>
+              <EmptyState
+                icon="basket-outline"
+                title="No available orders"
+                message="Check back soon for new orders to claim."
+              />
             ) : (
-              orders.map((order) => (
-                <TouchableOpacity key={order.id} style={styles.card} onPress={() => router.push({ pathname: '/driver/orders/[id]', params: { orderId: order.id } })}>
-                  <Text style={styles.cardTitle}>Order #{order.id}</Text>
-                  <Text style={styles.cardText}>Customer: {order.customer_name}</Text>
-                  <Text style={styles.cardText}>Address: {order.destination_address}</Text>
-                  <Text style={styles.cardText}>Payment Method: {order.payment_method}</Text>
-                  <Text style={styles.cardText}>Delivery Status: {order.delivery_status}</Text>
-                  <Text style={styles.cardText}>Total Amount: R{order.total.toFixed(2)}</Text>
-                </TouchableOpacity>
-              ))
+              orders.map((order) => {
+                const badge = statusStyles(order.delivery_status);
+                return (
+                  <TouchableOpacity key={order.id} style={styles.card} activeOpacity={0.8} onPress={() => router.push({ pathname: '/driver/orders/[id]', params: { orderId: order.id } })}>
+                    <View style={styles.cardHeader}>
+                      <Text style={styles.cardTitle}>Order #{order.id}</Text>
+                      <Text style={styles.cardPrice}>R{order.total.toFixed(2)}</Text>
+                    </View>
+                    <View style={styles.cardRow}>
+                      <Ionicons name="person-outline" size={14} color={colors.inkSoft} />
+                      <Text style={styles.cardText}>{order.customer_name}</Text>
+                    </View>
+                    <View style={styles.cardRow}>
+                      <Ionicons name="location-outline" size={14} color={colors.inkSoft} />
+                      <Text style={styles.cardText}>{order.destination_address}</Text>
+                    </View>
+                    <View style={styles.cardFooterRow}>
+                      <View style={[styles.cardRow, styles.cardRowFlexible]}>
+                        <Ionicons name="card-outline" size={14} color={colors.inkSoft} />
+                        <Text style={styles.cardText} numberOfLines={1}>{order.payment_method}</Text>
+                      </View>
+                      <View style={[styles.statusBadge, { backgroundColor: badge.backgroundColor }]}>
+                        <Text style={[styles.statusBadgeText, { color: badge.color }]}>
+                          {order.delivery_status}
+                        </Text>
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })
             )}
           </ScrollView>
-          <View style={styles.bottomNav}>
-            <TouchableOpacity onPress={() => router.push('/driver/home')}>
-              <Text style={styles.navText}>🏠 Home</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={async () => {
-              await logout();
-              router.replace('/screens/login');
-            }}>
-              <Text style={styles.navText}>👤 Logout</Text>
-            </TouchableOpacity>
-          </View>
+          <BottomNav variant="driver" active={null} />
         </View>
       </LinearGradient>
     </SafeAreaView>
@@ -86,61 +114,73 @@ export default function AvailableOrders() {
 const styles = StyleSheet.create({
   container: {
     padding: 16,
+    paddingTop: 24,
     paddingBottom: 100,
   },
   title: {
     fontSize: 24,
-    fontWeight: '700',
-    color: '#1b5e20',
-    marginBottom: 20,
+    fontWeight: '800',
+    color: colors.ink,
+    letterSpacing: -0.4,
+    marginBottom: 16,
   },
   card: {
-    backgroundColor: '#ffffffdd',
+    backgroundColor: colors.surface,
     padding: 16,
-    borderRadius: 16,
-    marginBottom: 16,
-    elevation: 2,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    marginBottom: 12,
+    ...shadows.card,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
   },
   cardTitle: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#2e7d32',
-    marginBottom: 6,
-  },
-  cardText: {
     fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
-  },
-  emptyText: {
-    fontSize: 16,
-    color: '#444',
-    textAlign: 'center',
-    marginTop: 40,
-  },
-  cardStatus: {
-    color: '#388e3c',
-    fontWeight: '900',
-     fontSize: 16,
+    fontWeight: '700',
+    color: colors.ink,
   },
   cardPrice: {
     fontSize: 16,
-    fontWeight: 'bold',
-    color: '#388e3c',
+    fontWeight: '800',
+    color: colors.primaryDark,
   },
-  navText: {
-        fontSize: 16,
-        color: '#4CAF50',
-    },
-  bottomNav: {
-        backgroundColor: '#ffffff',
-        flexDirection: 'row',
-        justifyContent: 'space-around',
-        paddingVertical: 12,
-        borderTopColor: '#ddd',
-        borderTopWidth: 1,
-        zIndex: 100,
-        elevation: 10,
-    },
-
+  cardFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 6,
+    gap: 8,
+  },
+  cardRowFlexible: {
+    flex: 1,
+    minWidth: 0,
+    marginBottom: 0,
+  },
+  statusBadge: {
+    flexShrink: 0,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  statusBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'capitalize',
+  },
+  cardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
+  },
+  cardText: {
+    fontSize: 14,
+    color: colors.inkMid,
+    flex: 1,
+  },
 });
