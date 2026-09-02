@@ -6,7 +6,6 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
-  Alert,
   SafeAreaView,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -17,11 +16,14 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Font from 'expo-font';
 import BottomNav from '../../../lib/BottomNav';
 import EmptyState from '../../../lib/EmptyState';
+import { useToast } from '../../../lib/Toast';
+import { getErrorMessage } from '../../../lib/errors';
 import { colors, radius, shadows } from '../../../lib/theme';
 
 export default function OrderDetailScreen() {
   const { orderId } = useLocalSearchParams();
   const router = useRouter();
+  const { showToast } = useToast();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [token, setToken] = useState(null);
@@ -50,7 +52,7 @@ export default function OrderDetailScreen() {
         setOrder(res.data);
       } catch (err) {
         console.error('Error fetching order:', err);
-        Alert.alert('Error', 'Failed to load order details.');
+        showToast(getErrorMessage(err, 'Failed to load order details.'), 'error');
       } finally {
         setLoading(false);
       }
@@ -61,10 +63,10 @@ export default function OrderDetailScreen() {
   const confirmDelivery = async () => {
     try {
       await api.post(`/orders/${orderId}/confirm-delivery`);
-      Alert.alert('Success', 'Order confirmed as completed');
+      showToast('Order confirmed as completed!', 'success');
       router.replace('/screens/orders');
     } catch (err) {
-      Alert.alert('Error', 'Could not confirm delivery');
+      showToast(getErrorMessage(err, 'Could not confirm delivery.'), 'error');
     }
   };
 

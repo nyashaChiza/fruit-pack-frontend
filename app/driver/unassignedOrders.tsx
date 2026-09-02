@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
-  Alert,
   SafeAreaView,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -16,6 +15,8 @@ import api from '../../lib/api';
 import { getToken, logout } from '../../lib/auth';
 import BottomNav from '../../lib/BottomNav';
 import EmptyState from '../../lib/EmptyState';
+import { useToast } from '../../lib/Toast';
+import { getErrorMessage } from '../../lib/errors';
 import { colors, radius, shadows } from '../../lib/theme';
 
 const statusStyles = (status: string) => {
@@ -32,6 +33,7 @@ export default function AvailableOrders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
+  const { showToast } = useToast();
 
   useEffect(() => {
     const fetchOrders = async () => {
@@ -39,11 +41,10 @@ export default function AvailableOrders() {
         const token = await getToken();
         if (!token) return;
 
-        api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-        const res = await api.get(`/orders/available/orders`); // adjust endpoint if different
+        const res = await api.get(`/orders/available/orders`);
         setOrders(res.data);
       } catch (err) {
-        Alert.alert('Notice', err.response?.data?.detail || 'No available orders');
+        showToast(getErrorMessage(err, 'Could not load available orders.'), 'error');
       } finally {
         setLoading(false);
       }

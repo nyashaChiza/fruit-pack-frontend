@@ -7,7 +7,6 @@ import {
   ScrollView,
   TextInput,
   TouchableOpacity,
-  Alert,
   Linking,
   AppState,
   SafeAreaView,
@@ -22,11 +21,14 @@ import * as Font from 'expo-font';
 import * as Location from 'expo-location';
 import MapView, { Marker } from 'react-native-maps';
 import BottomNav from '../../lib/BottomNav';
+import { useToast } from '../../lib/Toast';
+import { getErrorMessage } from '../../lib/errors';
 import { colors, radius, shadows } from '../../lib/theme';
 
 export default function CheckoutScreen() {
   const { cartItems, clearCart } = useContext(CartContext);
   const router = useRouter();
+  const { showToast } = useToast();
 
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
@@ -37,6 +39,7 @@ export default function CheckoutScreen() {
   const [longitude, setLongitude] = useState<number | null>(null);
   const [locationError, setLocationError] = useState('');
   const [email, setEmail] = useState('');
+  const [placingOrder, setPlacingOrder] = useState(false);
   const mapRef = useRef<MapView>(null);
   const paymentPendingRef = useRef(false);
 
@@ -61,7 +64,7 @@ export default function CheckoutScreen() {
       // Ask for location permissions
       let { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permission denied', 'Location permission is required to share your live location.');
+        showToast('Location permission is required to share your live location.', 'error');
         return;
       }
 
@@ -77,7 +80,7 @@ export default function CheckoutScreen() {
         longitudeDelta: 0.01,
       });
     } catch (error) {
-      Alert.alert('Error', 'Failed to get location.');
+      showToast('Failed to get location.', 'error');
     }
   };
 
@@ -128,28 +131,27 @@ export default function CheckoutScreen() {
   }, []);
 
   const handlePlaceOrder = async () => {
+    if (placingOrder) return; // guards against double-tap firing duplicate orders
     if (!name || !address || !phone || !selectedMethod) {
-      Alert.alert('Missing Info', 'Please fill in all fields and select a payment method.');
+      showToast('Please fill in all fields and select a payment method.', 'error');
       return;
     }
     if (!latitude || !longitude) {
-      Alert.alert('Location Required', 'Please select your delivery location on the map.');
+      showToast('Please select your delivery location on the map.', 'error');
       return;
     }
     if (!email) {
-      Alert.alert('Error', 'Could not determine your account email. Please log out and back in.');
+      showToast('Could not determine your account email. Please log out and back in.', 'error');
       return;
     }
 
-
+    setPlacingOrder(true);
     try {
       const token = await getToken();
       if (!token) {
-        Alert.alert('Unauthorized', 'Please log in first.');
+        showToast('Please log in first.', 'error');
         return;
       }
-
-      api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
 
       const payload = {
         email,
@@ -173,7 +175,7 @@ export default function CheckoutScreen() {
       if (selectedMethod === 'card' && payment_url) {
         const supported = await Linking.canOpenURL(payment_url);
         if (!supported) {
-          Alert.alert('Payment Error', 'Could not open the Paystack payment page.');
+          showToast('Could not open the Paystack payment page.', 'error');
           return;
         }
         // The order is already created server-side at this point, so clear
@@ -185,12 +187,14 @@ export default function CheckoutScreen() {
         return;
       }
 
-      Alert.alert('✅ Order Created', `Order ID: ${order_id}`);
+      showToast(`Order #${order_id} created!`, 'success');
       clearCart();
       router.replace('/screens/orders');
     } catch (err: any) {
       console.error('Checkout error:', err.response?.data || err.message);
-      Alert.alert('❌ Error', err.response?.data?.detail || 'Something went wrong.');
+      showToast(getErrorMessage(err, 'Something went wrong placing your order.'), 'error');
+    } finally {
+      setPlacingOrder(false);
     }
   };
 
@@ -331,8 +335,15 @@ export default function CheckoutScreen() {
             ))}
           </View>
 
-          <TouchableOpacity style={styles.confirmButton} activeOpacity={0.85} onPress={handlePlaceOrder}>
-            <Text style={styles.confirmButtonText}>Place Order</Text>
+          <TouchableOpacity
+            style={[styles.confirmButton, placingOrder && styles.confirmButtonDisabled]}
+            activeOpacity={0.85}
+            onPress={handlePlaceOrder}
+            disabled={placingOrder}
+          >
+            <Text style={styles.confirmButtonText}>
+              {placingOrder ? 'Placing Order...' : 'Place Order'}
+            </Text>
           </TouchableOpacity>
 
 
@@ -465,6 +476,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 12,
     ...shadows.card,
+  },
+  confirmButtonDisabled: {
+    opacity: 0.6,
   },
   confirmButtonText: {
     color: '#fff',

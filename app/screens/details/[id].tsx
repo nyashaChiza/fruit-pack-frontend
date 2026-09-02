@@ -5,7 +5,6 @@ import {
   ScrollView,
   Image,
   TouchableOpacity,
-  Alert,
   StyleSheet,
   ActivityIndicator,
   SafeAreaView,
@@ -20,11 +19,13 @@ import { useCart } from '../../../lib/CartContext';
 import * as Font from 'expo-font';
 import BottomNav from '../../../lib/BottomNav';
 import EmptyState from '../../../lib/EmptyState';
+import { useToast } from '../../../lib/Toast';
 import { colors, radius, shadows } from '../../../lib/theme';
 
 export default function FruitDetail() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
+  const { showToast } = useToast();
 
   const [product, setProduct] = useState<any>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -74,7 +75,7 @@ export default function FruitDetail() {
       price: product.price,
       image_name: product.image,
     });
-    Alert.alert(`${product.name} added to cart!`);
+    showToast(`${product.name} added to cart!`, 'success');
   };
 
   if (loadingProduct || !fontsLoaded) {

@@ -6,7 +6,6 @@ import {
   StyleSheet,
   ActivityIndicator,
   TouchableOpacity,
-  Alert,
   SafeAreaView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -16,6 +15,8 @@ import api from '../../lib/api';
 import { getToken, getUserId, logout } from '../../lib/auth';
 import * as Font from 'expo-font';
 import BottomNav from '../../lib/BottomNav';
+import { useToast } from '../../lib/Toast';
+import { getErrorMessage } from '../../lib/errors';
 import { colors, radius, shadows } from '../../lib/theme';
 
 export default function OrdersListScreen() {
@@ -23,6 +24,7 @@ export default function OrdersListScreen() {
   const [loading, setLoading] = useState(true);
   const [fontsLoaded, setFontsLoaded] = useState(false);
   const router = useRouter();
+  const { showToast } = useToast();
 
   useEffect(() => {
     const fetchOrders = async () => {
@@ -30,11 +32,10 @@ export default function OrdersListScreen() {
         const token = await getToken();
         const userId = await getUserId(token);
         if (!token || !userId) {
-          Alert.alert('Unauthorized', 'Please log in.');
+          showToast('Please log in.', 'error');
           return;
         }
 
-        api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
         const response = await api.get(`/orders/user/${userId}/orders`);
         setOrders(response.data);
       } catch (err: any) {
@@ -42,7 +43,7 @@ export default function OrdersListScreen() {
         // list empty and let the empty state below handle it.
         if (err.response?.status !== 404) {
           console.error('Fetch orders error:', err.response?.data || err.message);
-          Alert.alert('Error', 'Could not fetch orders.');
+          showToast(getErrorMessage(err, 'Could not fetch orders.'), 'error');
         }
       } finally {
         setLoading(false);

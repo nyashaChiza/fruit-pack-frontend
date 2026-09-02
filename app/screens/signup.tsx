@@ -15,9 +15,10 @@ import { Ionicons } from '@expo/vector-icons';
 import api from '../../lib/api';
 import { router } from 'expo-router';
 import { useToast } from '../../lib/Toast';
+import { getErrorMessage } from '../../lib/errors';
 import { colors, radius, shadows } from '../../lib/theme';
 
-
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Signup() {
   const [email, setEmail] = useState('');
@@ -32,13 +33,21 @@ export default function Signup() {
       showToast('Please fill in all fields.', 'error');
       return;
     }
+    if (!EMAIL_RE.test(email.trim())) {
+      showToast('Enter a valid email address.', 'error');
+      return;
+    }
+    if (password.length < 8) {
+      showToast('Password must be at least 8 characters.', 'error');
+      return;
+    }
 
     try {
       setLoading(true);
       const payload = {
-        email,
-        username,
-        full_name: fullName,
+        email: email.trim(),
+        username: username.trim(),
+        full_name: fullName.trim(),
         password,
         is_active: true,
       };
@@ -46,7 +55,7 @@ export default function Signup() {
       showToast('Account created! You can now log in.', 'success');
       router.replace('/screens/login');
     } catch (e: any) {
-      showToast(e?.response?.data?.detail || 'Signup failed. Please try again.', 'error');
+      showToast(getErrorMessage(e, 'Signup failed. Please try again.'), 'error');
     } finally {
       setLoading(false);
     }

@@ -9,6 +9,7 @@ import {
   SafeAreaView,
   TextInput,
   Dimensions,
+  ActivityIndicator,
 } from 'react-native';
 import api from '../../lib/api';
 import { getToken, logout } from '../../lib/auth';
@@ -35,6 +36,8 @@ export default function Home() {
   const [fruits, setFruits] = useState([]);
   const [token, setToken] = useState<string | null>(null);
   const [fontsLoaded, setFontsLoaded] = useState(false);
+  const [loadingProducts, setLoadingProducts] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     async function fetchToken() {
@@ -74,11 +77,19 @@ export default function Home() {
         setFruits(res.data);
       } catch (err: any) {
         console.error('Error fetching fruits:', err.response?.data || err.message);
+      } finally {
+        setLoadingProducts(false);
       }
     };
 
     fetchFruits();
   }, [token]);
+
+  const filteredFruits = searchQuery.trim()
+    ? fruits.filter((item: any) =>
+        item.name?.toLowerCase().includes(searchQuery.trim().toLowerCase())
+      )
+    : fruits;
 
   useEffect(() => {
     Font.loadAsync({
@@ -99,10 +110,13 @@ export default function Home() {
       activeOpacity={0.8}
       onPress={() => handleFruitPress(item)}
     >
-      <Image
-        source={{ uri: item.image }}
-        style={styles.productImage}
-      />
+      {item.image ? (
+        <Image source={{ uri: item.image }} style={styles.productImage} />
+      ) : (
+        <View style={[styles.productImage, styles.productImagePlaceholder]}>
+          <Ionicons name="image-outline" size={24} color={colors.inkSoft} />
+        </View>
+      )}
       <View style={styles.productDetails}>
         <View style={styles.productTopRow}>
           <Text style={styles.productName} numberOfLines={1}>{item.name}</Text>
@@ -143,7 +157,15 @@ export default function Home() {
                   placeholder="Search fruits..."
                   placeholderTextColor={colors.inkSoft}
                   style={styles.searchInput}
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  returnKeyType="search"
                 />
+                {searchQuery.length > 0 && (
+                  <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={8}>
+                    <Ionicons name="close-circle" size={18} color={colors.inkSoft} />
+                  </TouchableOpacity>
+                )}
               </View>
             </View>
 
@@ -175,15 +197,21 @@ export default function Home() {
             </View>
 
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Popular Fruits</Text>
-              {fruits.length === 0 ? (
+              <Text style={styles.sectionTitle}>
+                {searchQuery.trim() ? `Results for "${searchQuery.trim()}"` : 'Popular Fruits'}
+              </Text>
+              {loadingProducts ? (
+                <ActivityIndicator size="small" color={colors.primary} style={{ marginTop: 12 }} />
+              ) : filteredFruits.length === 0 ? (
                 <View style={styles.emptyFruits}>
                   <Ionicons name="leaf-outline" size={28} color={colors.inkSoft} />
-                  <Text style={styles.emptyHint}>No fruits available right now.</Text>
+                  <Text style={styles.emptyHint}>
+                    {searchQuery.trim() ? 'No fruits match your search.' : 'No fruits available right now.'}
+                  </Text>
                 </View>
               ) : (
                 <FlatList
-                  data={fruits}
+                  data={filteredFruits}
                   renderItem={renderFruitItem}
                   keyExtractor={(item) => item.id.toString()}
                   scrollEnabled={false}
@@ -298,6 +326,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     margin: 10,
     backgroundColor: colors.primaryFaint,
+  },
+  productImagePlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   productDetails: {
     flex: 1,
