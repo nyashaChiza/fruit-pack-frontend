@@ -8,8 +8,8 @@ import {
   StyleSheet,
   Alert,
   Dimensions,
-  SafeAreaView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useEffect, useState } from 'react';
 import * as Font from 'expo-font';
 import { useCart } from '../../lib/CartContext';

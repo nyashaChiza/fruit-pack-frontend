@@ -17,6 +17,7 @@ import { router } from 'expo-router';
 import { useToast } from '../../lib/Toast';
 import { getErrorMessage } from '../../lib/errors';
 import { colors, radius, shadows } from '../../lib/theme';
+import PasswordInput from '../../lib/PasswordInput';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -25,11 +26,14 @@ export default function Signup() {
   const [username, setUsername] = useState('');
   const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const { showToast } = useToast();
+  // Only flag a mismatch once they've started typing the confirmation.
+  const passwordsMismatch = confirmPassword.length > 0 && password !== confirmPassword;
 
   async function handleSignup() {
-    if (!email || !password || !username || !fullName) {
+    if (!email || !password || !confirmPassword || !username || !fullName) {
       showToast('Please fill in all fields.', 'error');
       return;
     }
@@ -39,6 +43,10 @@ export default function Signup() {
     }
     if (password.length < 8) {
       showToast('Password must be at least 8 characters.', 'error');
+      return;
+    }
+    if (password !== confirmPassword) {
+      showToast('Passwords do not match.', 'error');
       return;
     }
 
@@ -99,14 +107,21 @@ export default function Signup() {
             keyboardType="email-address"
             autoCapitalize="none"
           />
-          <TextInput
+          <PasswordInput
             style={styles.input}
             placeholder="Password"
             placeholderTextColor={colors.inkSoft}
             value={password}
             onChangeText={setPassword}
-            secureTextEntry
           />
+          <PasswordInput
+            style={[styles.input, passwordsMismatch && styles.inputError]}
+            placeholder="Confirm Password"
+            placeholderTextColor={colors.inkSoft}
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+          />
+          {passwordsMismatch && <Text style={styles.errorText}>Passwords do not match</Text>}
 
           <TouchableOpacity
             style={styles.button}
@@ -136,7 +151,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0,0,0,0.06)',
   },
   card: {
@@ -180,6 +195,15 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     fontSize: 16,
     color: colors.ink,
+  },
+  inputError: {
+    borderColor: colors.danger,
+  },
+  errorText: {
+    color: colors.danger,
+    fontSize: 13,
+    marginTop: -6,
+    marginBottom: 10,
   },
   button: {
     backgroundColor: colors.primary,

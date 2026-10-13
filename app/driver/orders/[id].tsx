@@ -9,8 +9,8 @@ import {
   ActivityIndicator,
   Linking,
   Platform,
-  SafeAreaView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import api from '../../../lib/api';
 import { getToken, getDriverDetails, logout } from '../../../lib/auth';
@@ -18,11 +18,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Font from 'expo-font';
 import * as Location from 'expo-location';
-import MapView, { Marker } from 'react-native-maps';
+import type { LngLatBounds } from '@maplibre/maplibre-react-native';
 import BottomNav from '../../../lib/BottomNav';
 import EmptyState from '../../../lib/EmptyState';
 import { useToast } from '../../../lib/Toast';
+import { MAP_STYLE_URL, MapLibre } from '../../../lib/maps';
 import { colors, radius, shadows } from '../../../lib/theme';
+
+const { Map, Camera, Marker } = MapLibre ?? ({} as NonNullable<typeof MapLibre>);
 
 export default function OrderDetailScreen() {
   const { orderId } = useLocalSearchParams();
@@ -223,37 +226,41 @@ export default function OrderDetailScreen() {
             {order.destination_latitude != null && order.destination_longitude != null && (
               <View style={[styles.card, styles.mapCard]}>
                 <Text style={[styles.subheading, styles.mapHeader]}>Delivery Location</Text>
-                <MapView
-                  style={styles.map}
-                  initialRegion={{
-                    latitude: myLocation
-                      ? (myLocation.latitude + order.destination_latitude) / 2
-                      : order.destination_latitude,
-                    longitude: myLocation
-                      ? (myLocation.longitude + order.destination_longitude) / 2
-                      : order.destination_longitude,
-                    latitudeDelta: myLocation
-                      ? Math.max(Math.abs(myLocation.latitude - order.destination_latitude) * 2.2, 0.02)
-                      : 0.02,
-                    longitudeDelta: myLocation
-                      ? Math.max(Math.abs(myLocation.longitude - order.destination_longitude) * 2.2, 0.02)
-                      : 0.02,
-                  }}
-                >
-                  <Marker
-                    coordinate={{ latitude: order.destination_latitude, longitude: order.destination_longitude }}
-                    title="Delivery destination"
-                    description={order.destination_address}
-                    pinColor={colors.danger}
-                  />
-                  {myLocation && (
-                    <Marker
-                      coordinate={myLocation}
-                      title="Your location"
-                      pinColor={colors.primary}
+                {MapLibre ? (
+                <Map style={styles.map} mapStyle={MAP_STYLE_URL}>
+                  {myLocation ? (
+                    <Camera
+                      bounds={[
+                        Math.min(myLocation.longitude, order.destination_longitude) - 0.01,
+                        Math.min(myLocation.latitude, order.destination_latitude) - 0.01,
+                        Math.max(myLocation.longitude, order.destination_longitude) + 0.01,
+                        Math.max(myLocation.latitude, order.destination_latitude) + 0.01,
+                      ] as LngLatBounds}
+                      padding={{ top: 40, right: 40, bottom: 40, left: 40 }}
                     />
+                  ) : (
+                    <Camera center={[order.destination_longitude, order.destination_latitude]} zoom={14} />
                   )}
-                </MapView>
+                  <Marker
+                    lngLat={[order.destination_longitude, order.destination_latitude]}
+                    anchor="bottom"
+                  >
+                    <Ionicons name="location" size={34} color={colors.danger} />
+                  </Marker>
+                  {myLocation && (
+                    <Marker lngLat={[myLocation.longitude, myLocation.latitude]} anchor="center">
+                      <Ionicons name="navigate-circle" size={28} color={colors.primary} />
+                    </Marker>
+                  )}
+                </Map>
+                ) : (
+                  <View style={styles.mapNotice}>
+                    <Ionicons name="map-outline" size={14} color={colors.inkSoft} />
+                    <Text style={[styles.mapNoticeText, { color: colors.inkSoft }]}>
+                      Map preview isn't available in Expo Go — use Navigate below.
+                    </Text>
+                  </View>
+                )}
                 {!myLocation && locationError ? (
                   <View style={styles.mapNotice}>
                     <Ionicons name="warning-outline" size={14} color={colors.warning} />

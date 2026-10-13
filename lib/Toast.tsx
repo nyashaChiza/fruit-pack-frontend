@@ -3,7 +3,8 @@
 // non-blocking feedback (errors, confirmations). Auto-dismisses, tap to
 // dismiss early. No extra dependencies — built on RN's Animated API.
 import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
-import { Animated, SafeAreaView, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { Animated, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, shadows } from './theme';
 
@@ -67,7 +68,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={{ showToast }}>
       {children}
       {toast.visible && (
-        <SafeAreaView style={styles.wrapper} pointerEvents="box-none">
+        <SafeAreaView style={styles.wrapper} edges={['top']} pointerEvents="box-none">
           <Animated.View
             style={[styles.toast, { backgroundColor: tone.bg, transform: [{ translateY }], opacity }]}
           >

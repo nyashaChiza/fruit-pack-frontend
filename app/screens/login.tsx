@@ -14,6 +14,7 @@ import { login, getUserDetails } from '../../lib/auth';
 import { useRouter } from 'expo-router';
 import { useToast } from '../../lib/Toast';
 import { colors, radius, shadows } from '../../lib/theme';
+import PasswordInput from '../../lib/PasswordInput';
 
 export default function Login() {
   const [username, setUsername] = useState('');
@@ -74,14 +75,21 @@ export default function Login() {
             onChangeText={setUsername}
             autoCapitalize="none"
           />
-          <TextInput
+          <PasswordInput
             style={styles.input}
             placeholder="Password"
             placeholderTextColor={colors.inkSoft}
             value={password}
             onChangeText={setPassword}
-            secureTextEntry
           />
+
+          <TouchableOpacity
+            style={styles.forgotLink}
+            onPress={() => router.push('/screens/forgot-password')}
+            hitSlop={8}
+          >
+            <Text style={styles.forgotLinkText}>Forgot password?</Text>
+          </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.button}
@@ -111,7 +119,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0,0,0,0.06)',
   },
   card: {
@@ -155,6 +163,15 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     fontSize: 16,
     color: colors.ink,
+  },
+  forgotLink: {
+    alignSelf: 'flex-end',
+    marginTop: 2,
+  },
+  forgotLinkText: {
+    color: colors.primaryDark,
+    fontSize: 13,
+    fontWeight: '600',
   },
   button: {
     backgroundColor: colors.primary,

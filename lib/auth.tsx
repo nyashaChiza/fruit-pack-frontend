@@ -34,6 +34,18 @@ export async function login(username: string, password: string): Promise<string>
 }
 
 
+export async function requestPasswordReset(email: string) {
+  await api.post('/auth/forgot-password', { email: email.trim() });
+}
+
+export async function resetPassword(email: string, code: string, newPassword: string) {
+  await api.post('/auth/reset-password', {
+    email: email.trim(),
+    code: code.trim(),
+    new_password: newPassword,
+  });
+}
+
 export async function signup(email: string, password: string) {
   const res = await api.post('/auth/signup', { email, password });
   await SecureStore.setItemAsync('token', res.data.access_token);

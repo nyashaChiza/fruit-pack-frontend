@@ -9,8 +9,8 @@ import {
   TouchableOpacity,
   Linking,
   AppState,
-  SafeAreaView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { CartContext } from '../../lib/CartContext';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -19,11 +19,14 @@ import api from '../../lib/api';
 import { getToken, getUserDetails, logout } from '../../lib/auth';
 import * as Font from 'expo-font';
 import * as Location from 'expo-location';
-import MapView, { Marker } from 'react-native-maps';
+import type { CameraRef } from '@maplibre/maplibre-react-native';
 import BottomNav from '../../lib/BottomNav';
 import { useToast } from '../../lib/Toast';
 import { getErrorMessage } from '../../lib/errors';
+import { MAP_STYLE_URL, MapLibre } from '../../lib/maps';
 import { colors, radius, shadows } from '../../lib/theme';
+
+const { Map, Camera, Marker } = MapLibre ?? ({} as NonNullable<typeof MapLibre>);
 
 export default function CheckoutScreen() {
   const { cartItems, clearCart } = useContext(CartContext);
@@ -40,7 +43,12 @@ export default function CheckoutScreen() {
   const [locationError, setLocationError] = useState('');
   const [email, setEmail] = useState('');
   const [placingOrder, setPlacingOrder] = useState(false);
-  const mapRef = useRef<MapView>(null);
+  const cameraRef = useRef<CameraRef>(null);
+  // MapLibre's <Camera center=.../> prop is controlled: passing it on every
+  // render would re-center the map on every tap. Capture it once, the first
+  // time a location is available, and drive later moves imperatively via
+  // cameraRef.flyTo instead (see shareLiveLocation).
+  const initialCameraRef = useRef<{ center: [number, number]; zoom: number } | null>(null);
   const paymentPendingRef = useRef(false);
 
   const total = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -73,12 +81,7 @@ export default function CheckoutScreen() {
       const { latitude, longitude } = location.coords;
       setLatitude(latitude);
       setLongitude(longitude);
-      mapRef.current?.animateToRegion({
-        latitude,
-        longitude,
-        latitudeDelta: 0.01,
-        longitudeDelta: 0.01,
-      });
+      cameraRef.current?.flyTo({ center: [longitude, latitude] });
     } catch (error) {
       showToast('Failed to get location.', 'error');
     }
@@ -250,34 +253,40 @@ export default function CheckoutScreen() {
           </View>
 
           <View style={[styles.card, styles.mapCard]}>
-            <Text style={[styles.subHeader, styles.mapHeader]}>Tap the Map to Set Your Location</Text>
+            <Text style={[styles.subHeader, styles.mapHeader]}>
+              {MapLibre ? 'Tap the Map to Set Your Location' : 'Your Delivery Location'}
+            </Text>
             {latitude && longitude ? (
               <>
-                <MapView
-                  ref={mapRef}
+                {(() => {
+                  if (!initialCameraRef.current) {
+                    initialCameraRef.current = { center: [longitude, latitude], zoom: 15 };
+                  }
+                  return null;
+                })()}
+                {MapLibre ? (
+                <Map
                   style={styles.map}
-                  initialRegion={{
-                    latitude,
-                    longitude,
-                    latitudeDelta: 0.01,
-                    longitudeDelta: 0.01,
-                  }}
+                  mapStyle={MAP_STYLE_URL}
                   onPress={(e) => {
-                    const { latitude: lat, longitude: lng } = e.nativeEvent.coordinate;
+                    const [lng, lat] = e.nativeEvent.lngLat;
                     setLatitude(lat);
                     setLongitude(lng);
                   }}
                 >
-                  <Marker
-                    coordinate={{ latitude, longitude }}
-                    draggable
-                    onDragEnd={(e) => {
-                      const { latitude: lat, longitude: lng } = e.nativeEvent.coordinate;
-                      setLatitude(lat);
-                      setLongitude(lng);
-                    }}
-                  />
-                </MapView>
+                  <Camera ref={cameraRef} {...initialCameraRef.current} />
+                  <Marker lngLat={[longitude, latitude]} anchor="bottom">
+                    <Ionicons name="location" size={36} color={colors.primary} />
+                  </Marker>
+                </Map>
+                ) : (
+                  <View style={styles.mapLoading}>
+                    <Ionicons name="location" size={36} color={colors.primary} />
+                    <Text style={{ color: colors.inkSoft, marginTop: 6 }}>
+                      Map preview isn't available in Expo Go
+                    </Text>
+                  </View>
+                )}
                 <View style={styles.mapFooter}>
                   <Text style={styles.locationText}>
                     {latitude.toFixed(5)}, {longitude.toFixed(5)}

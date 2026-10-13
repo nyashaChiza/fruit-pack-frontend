@@ -2,16 +2,36 @@
   "expo": {
     "name": "Fruit-Pack",
     "slug": "Fruit-Pack",
+    "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "automatic",
     "web": {
       "bundler": "metro"
     },
     "plugins": [
-      "expo-font"
+      "expo-font",
+      "@maplibre/maplibre-react-native",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/icon.png",
+          "imageWidth": 260,
+          "resizeMode": "contain",
+          "backgroundColor": "#1B6789"
+        }
+      ]
     ],
     "scheme": "fruitpack",
     "android": {
-      "package": "com.anonymous.FruitPack"
+      "package": "com.anonymous.FruitPack",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundColor": "#3D7F67"
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "54687f81-c50c-4757-8db0-5af036c7e444"
+      }
     }
   }
 }

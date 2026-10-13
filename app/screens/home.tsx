@@ -6,11 +6,11 @@ import {
   Image,
   TouchableOpacity,
   FlatList,
-  SafeAreaView,
   TextInput,
   Dimensions,
   ActivityIndicator,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import api from '../../lib/api';
 import { getToken, logout } from '../../lib/auth';
 import { useRouter } from 'expo-router';
