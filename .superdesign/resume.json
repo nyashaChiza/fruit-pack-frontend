@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "targets": {
+    "customer-live-tracking": {
+      "targetKind": "new-target",
+      "projectId": "a2eac9e7-20fd-4739-8266-c2108bc85182",
+      "activeDraftId": "38597922-ba0b-4c90-82cf-c7cfe23ff5b7",
+      "designSystemPath": ".superdesign/design-system.md",
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "lib/LiveTracking.tsx",
+        "lib/ProgressBar.tsx",
+        "lib/eta.ts",
+        "app/screens/orders/[id].tsx",
+        "lib/BottomNav.tsx",
+        "lib/theme.ts"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "a3d6a01ae8eaaaa19082c05abc03e676cfcfa17176a7f7b25d0788dc6c233b3c",
+        "lib/LiveTracking.tsx": "a84063da76e7105a2f4ae2d89f3086bf1ed8aae51cc8b4bd40509a5f107fa2bb",
+        "lib/ProgressBar.tsx": "e59548f4278406b52acb0feb8f3575e2f56bb72406e5fbb6ab9d817d65e8ce78",
+        "lib/eta.ts": "c072e3fde0fde0d0bff0805c6e88ffd6793b4698055f8a52a7bcd1c8c4f2750d",
+        "app/screens/orders/[id].tsx": "bc44ed7c198d651a39619d800599cdc865cc891be57774f349eaaa2dace72b33",
+        "lib/BottomNav.tsx": "03077103e67d3205ad181b41eab7f95ec20998488fb8c2311cad194c161d3cbf",
+        "lib/theme.ts": "fa01419d955a76d5a574f44ea08f1709f9351a9c881790ba47c2f0b61bb4d84d"
+      },
+      "components": [],
+      "drafts": {
+        "38597922-ba0b-4c90-82cf-c7cfe23ff5b7": {
+          "title": "Fruit-Pack Order Details (Out for Delivery)",
+          "visualDirection": "Orchard: ETA hero panel, steps timeline",
+          "currentVersion": 1
+        }
+      },
+      "updatedAt": "2026-12-24T15:05:37.248057+00:00"
+    }
+  }
+}
