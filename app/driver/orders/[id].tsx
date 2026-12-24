@@ -146,18 +146,19 @@ export default function OrderDetailScreen() {
       showToast('This stop has no map location set.', 'error');
       return;
     }
-    const webUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
-    // Prefer the Google Maps app (native turn-by-turn) when it's installed,
-    // otherwise fall back to the web version, which still opens in the
-    // Google Maps app on Android via app links.
+    // No Google services: the in-app map is OpenFreeMap, and "navigate" hands
+    // off to whatever map app the phone has. On Android a standard geo: link
+    // opens the user's chosen maps app (OsmAnd, Organic Maps, Google, ...);
+    // on iOS it opens Apple Maps. If nothing handles it, fall back to
+    // OpenStreetMap's own routing page in the browser.
+    const webUrl = `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=%3B${lat}%2C${lng}`;
     const appUrl = Platform.select({
-      ios: `comgooglemaps://?daddr=${lat},${lng}&directionsmode=driving`,
-      android: `google.navigation:q=${lat},${lng}`,
+      ios: `maps://?daddr=${lat},${lng}&dirflg=d`,
+      android: `geo:${lat},${lng}?q=${lat},${lng}`,
       default: webUrl,
     });
     try {
-      const canOpenApp = await Linking.canOpenURL(appUrl);
-      await Linking.openURL(canOpenApp ? appUrl : webUrl);
+      await Linking.openURL(appUrl);
     } catch (err) {
       Linking.openURL(webUrl);
     }
