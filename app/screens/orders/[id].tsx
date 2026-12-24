@@ -145,7 +145,7 @@ export default function OrderDetailScreen() {
             </View>
 
             {/* Live driver tracking */}
-            {order.delivery_status === 'shipped' && <LiveTracking orderId={order.id} />}
+            {order.delivery_status === 'shipped' && <LiveTracking orderId={order.id} placedAt={order.created} />}
 
             {/* Delivery Code */}
             {order.delivery_status === 'shipped' && order.delivery_code != null && (
@@ -288,14 +288,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: colors.primaryFaint,
-    borderColor: colors.primarySoft,
+    backgroundColor: colors.primarySoft,
+    borderColor: 'rgba(30,123,79,0.2)',
   },
   codeIconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.primarySoft,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(30,123,79,0.1)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -310,10 +310,10 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   codeCardValue: {
-    fontSize: 24,
-    fontWeight: '800',
-    letterSpacing: 3,
-    color: colors.primaryDark,
+    fontSize: 28,
+    fontWeight: '900',
+    letterSpacing: 4,
+    color: colors.primaryDeep,
   },
   orderHeaderRow: {
     flexDirection: 'row',

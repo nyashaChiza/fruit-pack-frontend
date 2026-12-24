@@ -27,6 +27,8 @@ export async function login(username: string, password: string): Promise<string>
       localStorage.setItem('token', token);
     } else {
       await SecureStore.setItemAsync('token', token);
+      const refreshToken = response.data?.refresh_token;
+      if (refreshToken) await SecureStore.setItemAsync('refresh_token', refreshToken);
     }
     return token;
   } catch (error: any) {
@@ -54,6 +56,14 @@ export async function signup(email: string, password: string) {
 
 export async function logout() {
   await stopLocationSharing();
+  // Revoke the refresh token on the server (best effort) so it can't be reused.
+  try {
+    const refreshToken = await SecureStore.getItemAsync('refresh_token');
+    if (refreshToken) await api.post('/auth/logout', { refresh_token: refreshToken });
+  } catch {
+    // Offline or already expired: still sign out locally.
+  }
+  await SecureStore.deleteItemAsync('refresh_token');
   await SecureStore.deleteItemAsync('token');
 }
 

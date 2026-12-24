@@ -3,47 +3,61 @@
 // radii, typography and shadows. Styling only; no runtime behavior.
 
 export const colors = {
-  // Brand
-  primary: '#16A34A',
-  primaryDark: '#15803D',
-  primarySoft: '#DCFCE7',
-  primaryFaint: '#F0FDF4',
+  // Brand - "Orchard" (see .superdesign/design-system.md)
+  primary: '#1E7B4F',
+  primaryDark: '#176540',
+  primaryDeep: '#0E3B27',
+  primarySoft: '#E2F1E8',
+  primaryFaint: '#F3FAF6',
+
+  // Accent - citrus (pickups, "collecting", highlights)
+  citrus: '#FF8A1F',
+  citrusSoft: '#FFEFD9',
+  citrusText: '#9A4A00',
+
+  // Berry (drop-off / destination, errors, warnings that need attention)
+  berry: '#E0475B',
+  berrySoft: '#FDE7EA',
+
+  // Info
+  info: '#2F7DD1',
+  infoSoft: '#E4EFFB',
 
   // Surfaces
-  background: '#F6F8F4',
+  background: '#FAF7F0',
   surface: '#FFFFFF',
-  surfaceSoft: '#FAFCF8',
+  surfaceSoft: '#F4F0E6',
 
   // Text
-  ink: '#17251B',
-  inkMid: '#42544A',
-  inkSoft: '#7C8B81',
+  ink: '#15221B',
+  inkMid: '#4B5A51',
+  inkSoft: '#7F8B83',
 
   // Lines / borders
-  line: '#E5EBE3',
-  lineStrong: '#D3DDD2',
+  line: '#E9E3D3',
+  lineStrong: '#D8D0BC',
 
   // Semantic
-  danger: '#DC2626',
-  dangerSoft: '#FEE2E2',
-  warning: '#B45309',
-  warningSoft: '#FEF3C7',
-  success: '#15803D',
-  successSoft: '#DCFCE7',
+  danger: '#E0475B',
+  dangerSoft: '#FDE7EA',
+  warning: '#9A4A00',
+  warningSoft: '#FFEFD9',
+  success: '#1E7B4F',
+  successSoft: '#E2F1E8',
 
   // Auth hero gradient
-  heroStart: '#22C55E',
-  heroEnd: '#15803D',
+  heroStart: '#2FA36B',
+  heroEnd: '#176540',
 
   // Subtle page gradient
-  pageStart: '#F8FBF6',
-  pageEnd: '#EEF4EA',
+  pageStart: '#FAF7F0',
+  pageEnd: '#F4F0E6',
 } as const;
 
 export const radius = {
   sm: 10,
-  md: 14,
-  lg: 18,
+  md: 12,
+  lg: 16,
   xl: 24,
   pill: 999,
 } as const;
@@ -59,21 +73,21 @@ export const spacing = {
 
 export const shadows = {
   card: {
-    shadowColor: '#123018',
+    shadowColor: '#3C2D0A',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
+    shadowOpacity: 0.09,
+    shadowRadius: 14,
     elevation: 2,
   },
   raised: {
-    shadowColor: '#123018',
+    shadowColor: '#3C2D0A',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.12,
     shadowRadius: 16,
     elevation: 6,
   },
   nav: {
-    shadowColor: '#123018',
+    shadowColor: '#3C2D0A',
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.06,
     shadowRadius: 10,

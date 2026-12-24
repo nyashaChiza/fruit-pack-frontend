@@ -4,6 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import type { LngLatBounds } from '@maplibre/maplibre-react-native';
 import { MAP_STYLE_URL, MapLibre } from './maps';
 import { colors, radius, shadows } from './theme';
+import ProgressBar from './ProgressBar';
+import { formatClock, formatKm, formatMinutes } from './eta';
 
 const { Map, Camera, Marker } = MapLibre ?? ({} as NonNullable<typeof MapLibre>);
 
@@ -16,12 +18,19 @@ export type RouteStop = {
   longitude: number | null;
   status: string;
   items: { name: string; quantity: number }[];
+  distance_km?: number | null;
+  eta_minutes?: number | null;
 };
 
 export type OrderRoute = {
   order_id: number;
   stage: 'unassigned' | 'pickup' | 'delivery' | 'delivered';
   stops: RouteStop[];
+  progress_done?: number;
+  progress_total?: number;
+  eta_minutes_total?: number | null;
+  eta_at?: string | null;
+  eta_partial?: boolean;
 };
 
 type Props = {
@@ -65,6 +74,20 @@ export default function DeliveryRoute({ route, myLocation, confirmingSupplierId,
       <View style={styles.header}>
         <Text style={styles.title}>Your route</Text>
         <Text style={styles.headline}>{headline}</Text>
+        <View style={{ marginTop: 10 }}>
+          <ProgressBar done={route.progress_done ?? 0} total={route.progress_total ?? stops.length} />
+          <View style={styles.progressRow}>
+            <Text style={styles.progressText}>
+              {route.progress_done ?? 0} of {route.progress_total ?? stops.length} stops done
+            </Text>
+            {route.eta_minutes_total != null && route.stage !== 'delivered' ? (
+              <Text style={styles.progressText}>
+                {route.eta_partial ? 'At least ' : ''}~{formatMinutes(route.eta_minutes_total)} to finish
+                {formatClock(route.eta_at) ? ` · ${formatClock(route.eta_at)}` : ''}
+              </Text>
+            ) : null}
+          </View>
+        </View>
       </View>
 
       {MapLibre && located.length > 0 ? (
@@ -119,6 +142,11 @@ export default function DeliveryRoute({ route, myLocation, confirmingSupplierId,
                   {s.kind === 'pickup' ? `Pick up · ${s.name}` : `Deliver · ${s.name}`}
                 </Text>
                 {s.address ? <Text style={styles.stopMeta}>{s.address}</Text> : null}
+                {!done && s.eta_minutes != null ? (
+                  <Text style={[styles.stopMeta, { color: colors.primaryDark, fontWeight: '600' }]}>
+                    {formatKm(s.distance_km)} · ~{formatMinutes(s.eta_minutes)} from your position
+                  </Text>
+                ) : null}
                 {noLocation && !done ? (
                   <Text style={[styles.stopMeta, { color: colors.warning }]}>No map location set for this stop.</Text>
                 ) : null}
@@ -174,6 +202,8 @@ const styles = StyleSheet.create({
   title: { fontSize: 17, fontWeight: '700', color: colors.ink },
   headline: { fontSize: 13, color: colors.primaryDark, fontWeight: '600', marginTop: 2 },
   map: { height: 240 },
+  progressRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6, gap: 8, flexWrap: 'wrap' },
+  progressText: { fontSize: 12, color: colors.inkSoft },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingBottom: 8 },
   noticeText: { fontSize: 12, color: colors.inkSoft, flex: 1 },
   list: { padding: 12, gap: 8 },
