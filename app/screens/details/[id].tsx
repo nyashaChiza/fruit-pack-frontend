@@ -20,6 +20,7 @@ import * as Font from 'expo-font';
 import BottomNav from '../../../lib/BottomNav';
 import EmptyState from '../../../lib/EmptyState';
 import { useToast } from '../../../lib/Toast';
+import ImageCarousel from '../../../lib/ImageCarousel';
 import { colors, radius, shadows } from '../../../lib/theme';
 
 export default function FruitDetail() {
@@ -106,13 +107,10 @@ export default function FruitDetail() {
     <LinearGradient colors={[colors.pageStart, colors.pageEnd]} style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-          {product.image ? (
-            <Image source={{ uri: product.image }} style={styles.image} />
-          ) : (
-            <View style={[styles.image, { justifyContent: 'center', alignItems: 'center' }]}>
-              <Text style={{ color: colors.inkSoft }}>Image not available</Text>
-            </View>
-          )}
+          <ImageCarousel
+            images={product.images?.length ? product.images : product.image ? [product.image] : []}
+            height={300}
+          />
 
           <View style={styles.card}>
             <View style={styles.titleRow}>
