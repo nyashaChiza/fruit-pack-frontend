@@ -332,7 +332,9 @@ export default function CheckoutScreen() {
                     selectedMethod === method && styles.paymentTextSelected,
                   ]}
                 >
-                  {method.toUpperCase()}
+                  {/* Paystack Checkout shows Google Pay inside the card flow
+                      when it's enabled on the dashboard and the device supports it. */}
+                  {method === 'card' ? 'CARD / GOOGLE PAY' : 'CASH'}
                 </Text>
                 <Ionicons
                   name={selectedMethod === method ? 'radio-button-on' : 'radio-button-off'}

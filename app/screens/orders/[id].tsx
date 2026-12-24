@@ -19,6 +19,7 @@ import EmptyState from '../../../lib/EmptyState';
 import { useToast } from '../../../lib/Toast';
 import { getErrorMessage } from '../../../lib/errors';
 import { colors, radius, shadows } from '../../../lib/theme';
+import LiveTracking from '../../../lib/LiveTracking';
 
 export default function OrderDetailScreen() {
   const { orderId } = useLocalSearchParams();
@@ -142,6 +143,9 @@ export default function OrderDetailScreen() {
                 </View>
               </View>
             </View>
+
+            {/* Live driver tracking */}
+            {order.delivery_status === 'shipped' && <LiveTracking orderId={order.id} />}
 
             {/* Delivery Code */}
             {order.delivery_status === 'shipped' && order.delivery_code != null && (

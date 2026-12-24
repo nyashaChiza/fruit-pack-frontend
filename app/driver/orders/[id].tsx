@@ -24,6 +24,8 @@ import EmptyState from '../../../lib/EmptyState';
 import { useToast } from '../../../lib/Toast';
 import { MAP_STYLE_URL, MapLibre } from '../../../lib/maps';
 import { colors, radius, shadows } from '../../../lib/theme';
+import DeliveryRoute, { type OrderRoute, type RouteStop } from '../../../lib/DeliveryRoute';
+import { syncLocationSharing } from '../../../lib/locationTask';
 
 const { Map, Camera, Marker } = MapLibre ?? ({} as NonNullable<typeof MapLibre>);
 
@@ -39,6 +41,8 @@ export default function OrderDetailScreen() {
   const [myLocation, setMyLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locationError, setLocationError] = useState('');
   const [deliveryCode, setDeliveryCode] = useState('');
+  const [route, setRoute] = useState<OrderRoute | null>(null);
+  const [confirmingSupplierId, setConfirmingSupplierId] = useState<number | null>(null);
 
   // Load fonts
   useEffect(() => {
@@ -99,13 +103,49 @@ export default function OrderDetailScreen() {
     fetchMyLocation();
   }, []);
 
-  const openNavigation = async () => {
-    if (order.destination_latitude == null || order.destination_longitude == null) {
-      showToast('This order has no delivery location set.', 'error');
+  // Once the order is out for delivery, load its pickup-then-deliver route.
+  // If the API doesn't have the route endpoint (older server), the screen just
+  // keeps showing the single delivery map.
+  const deliveryStatus = (order as any)?.delivery_status;
+  useEffect(() => {
+    if (deliveryStatus !== 'shipped') return;
+    api
+      .get(`/orders/${orderId}/route`)
+      .then((res) => setRoute(res.data))
+      .catch(() => setRoute(null));
+  }, [deliveryStatus, orderId]);
+
+  // Keep the customer's live map fed while this driver has an order out.
+  useEffect(() => {
+    if (deliveryStatus === 'shipped' && driverDetails?.id) {
+      syncLocationSharing(driverDetails.id);
+    }
+  }, [deliveryStatus, driverDetails?.id]);
+
+  const confirmPickup = async (stop: RouteStop) => {
+    if (stop.supplier_id == null) return;
+    setConfirmingSupplierId(stop.supplier_id);
+    try {
+      const res = await api.post(`/orders/${orderId}/pickups/${stop.supplier_id}/confirm`);
+      setRoute(res.data);
+      showToast(
+        res.data.stage === 'delivery' ? 'All items collected — head to the customer.' : 'Pickup confirmed.',
+        'success'
+      );
+    } catch (err) {
+      showToast(err.response?.data?.detail || 'Failed to confirm pickup', 'error');
+    } finally {
+      setConfirmingSupplierId(null);
+    }
+  };
+
+  const openNavigation = async (toLat?: number | null, toLng?: number | null) => {
+    const lat = toLat ?? order.destination_latitude;
+    const lng = toLng ?? order.destination_longitude;
+    if (lat == null || lng == null) {
+      showToast('This stop has no map location set.', 'error');
       return;
     }
-    const lat = order.destination_latitude;
-    const lng = order.destination_longitude;
     const webUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
     // Prefer the Google Maps app (native turn-by-turn) when it's installed,
     // otherwise fall back to the web version, which still opens in the
@@ -150,6 +190,8 @@ export default function OrderDetailScreen() {
         delivery_code: parseInt(deliveryCode, 10),
       });
       showToast('Order marked as delivered!', 'success');
+      // Stop sharing location if this was the driver's last active order.
+      if (driverDetails?.id) await syncLocationSharing(driverDetails.id);
       router.replace('/driver/home');
     } catch (err) {
       showToast(err.response?.data?.detail || 'Failed to update order status', 'error');
@@ -222,8 +264,19 @@ export default function OrderDetailScreen() {
 
             </View>
 
+            {/* Pickup-then-deliver route */}
+            {route && order.delivery_status === 'shipped' && (
+              <DeliveryRoute
+                route={route}
+                myLocation={myLocation}
+                confirmingSupplierId={confirmingSupplierId}
+                onNavigate={(stop) => openNavigation(stop.latitude, stop.longitude)}
+                onConfirmPickup={confirmPickup}
+              />
+            )}
+
             {/* Delivery Map */}
-            {order.destination_latitude != null && order.destination_longitude != null && (
+            {!route && order.destination_latitude != null && order.destination_longitude != null && (
               <View style={[styles.card, styles.mapCard]}>
                 <Text style={[styles.subheading, styles.mapHeader]}>Delivery Location</Text>
                 {MapLibre ? (
@@ -267,7 +320,7 @@ export default function OrderDetailScreen() {
                     <Text style={styles.mapNoticeText}>{locationError} — showing destination only.</Text>
                   </View>
                 ) : null}
-                <TouchableOpacity style={styles.navigateButton} activeOpacity={0.85} onPress={openNavigation}>
+                <TouchableOpacity style={styles.navigateButton} activeOpacity={0.85} onPress={() => openNavigation()}>
                   <Ionicons name="navigate" size={18} color="#fff" />
                   <Text style={styles.navigateButtonText}>Navigate</Text>
                 </TouchableOpacity>
@@ -299,7 +352,12 @@ export default function OrderDetailScreen() {
                   <Text style={styles.cartButtonText}>Claim Order</Text>
                 </TouchableOpacity>
                 )}
-                {order.delivery_status === 'shipped' && (
+                {order.delivery_status === 'shipped' && route?.stage === 'pickup' && (
+                  <Text style={styles.codeHint}>
+                    Collect the items from each supplier above first. The delivery code unlocks once everything is picked up.
+                  </Text>
+                )}
+                {order.delivery_status === 'shipped' && (!route || route.stage === 'delivery') && (
                   <>
                     <Text style={styles.codeLabel}>Delivery Code</Text>
                     <Text style={styles.codeHint}>Ask the customer for the code shown on their order.</Text>

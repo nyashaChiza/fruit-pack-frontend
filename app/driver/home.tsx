@@ -12,6 +12,7 @@ import * as Location from 'expo-location';
 import BottomNav from '../../lib/BottomNav';
 import { useToast } from '../../lib/Toast';
 import { colors, radius, shadows } from '../../lib/theme';
+import { syncLocationSharing } from '../../lib/locationTask';
 
 export default function DriverHomeScreen() {
   const [fontsLoaded, setFontsLoaded] = useState(false);
@@ -53,6 +54,12 @@ export default function DriverHomeScreen() {
         fetchDriverDetails();
     }, []);
 
+
+    // Resume location sharing if the driver still has an order out for delivery
+    // (e.g. they reopened the app), and stop it if they don't.
+    useEffect(() => {
+        if (driverDetails?.id) syncLocationSharing(driverDetails.id);
+    }, [driverDetails?.id]);
 
     useEffect(() => {
         const fetchToken = async () => {

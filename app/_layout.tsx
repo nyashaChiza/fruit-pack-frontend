@@ -4,6 +4,8 @@ import { useEffect } from 'react';
 import { useFonts, Poppins_400Regular } from '@expo-google-fonts/poppins';
 import { CartProvider } from '../lib/CartContext';
 import { ToastProvider } from '../lib/Toast';
+// Registers the background location task; must run at app start.
+import '../lib/locationTask';
 
 SplashScreen.preventAutoHideAsync();
 

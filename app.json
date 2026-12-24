@@ -11,6 +11,16 @@
       "expo-font",
       "@maplibre/maplibre-react-native",
       [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Fruit-Pack shares your location with the customer while you have an order out for delivery, even when the app is in the background.",
+          "locationWhenInUsePermission": "Fruit-Pack uses your location to show your route and let the customer follow their delivery.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "isIosBackgroundLocationEnabled": true
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/images/icon.png",

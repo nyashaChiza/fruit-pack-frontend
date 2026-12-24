@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
 import { jwtDecode } from "jwt-decode"
+import { stopLocationSharing } from './locationTask';
 
 
 export async function login(username: string, password: string): Promise<string> {
@@ -52,6 +53,7 @@ export async function signup(email: string, password: string) {
 }
 
 export async function logout() {
+  await stopLocationSharing();
   await SecureStore.deleteItemAsync('token');
 }
 
